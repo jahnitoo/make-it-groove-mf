@@ -908,3 +908,22 @@ button:disabled {
   font: 600 18px var(--font-body);
   color: var(--muted);
 }
+
+/* ---------- Équilibre clic / rythme ---------- */
+.balance {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.balance-end {
+  font: 600 12px/1.2 var(--font-body);
+  color: var(--muted);
+  width: 48px;
+}
+.setting-val {
+  white-space: pre;
+}
+.balance-end.right {
+  text-align: right;
+}

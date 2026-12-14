@@ -19,7 +19,12 @@ export interface GrooveSettings {
   backingClick: boolean;
   /** Une mesure de décompte avant de démarrer. */
   countIn: boolean;
-  volume: number;
+  /**
+   * Équilibre entre le clic du métronome (0) et le son du rythme (1). Au centre, les deux sont à fond ;
+   * en allant vers un côté, l'autre baisse jusqu'au silence. Le volume général, lui, reste à fond :
+   * on le règle avec le téléphone.
+   */
+  balance: number;
   /**
    * Correction ajoutée à la latence annoncée par le navigateur, en ms. > 0 : l'image attend davantage
    * (son en retard, Bluetooth). < 0 : moins ; si le total devient négatif, c'est le son qu'on retarde.
@@ -56,10 +61,18 @@ interface Point {
   click: boolean;
 }
 
+/** Gains du clic et du rythme pour un équilibre donné (0 = clic seul, 0,5 = les deux à fond, 1 = rythme seul). */
+export function mixGains(balance: number): { click: number; rhythm: number } {
+  const b = Math.max(0, Math.min(1, balance));
+  return { click: Math.min(1, 2 * (1 - b)), rhythm: Math.min(1, 2 * b) };
+}
+
 export class GroovePlayer {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private bus: GainNode | null = null;
+  private rhythmGain: GainNode | null = null;
+  private clickGain: GainNode | null = null;
   private timer: number | null = null;
   private raf = 0;
   private pattern: GroovePattern = { attacks: [], marks: [] };
@@ -89,7 +102,7 @@ export class GroovePlayer {
       comp.ratio.value = 4;
       comp.attack.value = 0.002;
       this.master = ctx.createGain();
-      this.master.gain.value = this.s.volume;
+      this.master.gain.value = 1;
       this.master.connect(comp).connect(ctx.destination);
       this.ctx = ctx;
     }
@@ -156,7 +169,11 @@ export class GroovePlayer {
     const tempoChanged = patch.bpm !== undefined && patch.bpm !== this.s.bpm;
     this.s = { ...this.s, ...patch };
     if (tempoChanged && this.running) this.record(this.anchorTime, this.anchorTick, "tempo");
-    if (this.ctx) this.master.gain.setTargetAtTime(this.s.volume, this.ctx.currentTime, 0.02);
+    if (this.ctx && this.rhythmGain && this.clickGain) {
+      const g = mixGains(this.s.balance);
+      this.rhythmGain.gain.setTargetAtTime(g.rhythm, this.ctx.currentTime, 0.02);
+      this.clickGain.gain.setTargetAtTime(g.click, this.ctx.currentTime, 0.02);
+    }
   }
 
   setPattern(p: GroovePattern): void {
@@ -168,6 +185,13 @@ export class GroovePlayer {
     this.stopScheduling();
     this.bus = ctx.createGain();
     this.bus.connect(this.master);
+    const g = mixGains(this.s.balance);
+    this.rhythmGain = ctx.createGain();
+    this.rhythmGain.gain.value = g.rhythm;
+    this.rhythmGain.connect(this.bus);
+    this.clickGain = ctx.createGain();
+    this.clickGain.gain.value = g.click;
+    this.clickGain.connect(this.bus);
     this.firstTick = this.s.countIn ? -MEASURE : 0;
     this.anchorTime = ctx.currentTime + START_DELAY_S;
     this.anchorTick = this.firstTick;
@@ -238,11 +262,11 @@ export class GroovePlayer {
       } else {
         if (p.hit) {
           const accent = this.s.accent && p.local === 0;
-          playSound(ctx, this.bus, this.s.sound, at, accent ? 1 : 0.62, accent);
+          playSound(ctx, this.rhythmGain!, this.s.sound, at, accent ? 1 : 0.62, accent);
           this.record(t, abs, "hit");
         }
         if (p.click) {
-          playTick(ctx, this.bus, at, 0.45, p.local === 0);
+          playTick(ctx, this.clickGain!, at, p.local === 0 ? 1 : 0.8, p.local === 0);
           this.record(t, abs, "click");
         }
       }

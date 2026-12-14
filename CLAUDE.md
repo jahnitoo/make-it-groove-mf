@@ -22,6 +22,10 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   « Noire », avec un message.
 - VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~760 ko (~220 ko gzip),
   surtout la police Bravura de VexFlow.
+- Pas de réglage de volume : le volume général reste à fond (on le règle avec le téléphone). Un fader
+  « Équilibre clic / rythme » : à gauche le clic du métronome seul, au centre les deux à fond, à droite
+  le rythme seul (mixGains dans src/audio/groove.ts). Le décompte reste à plein volume.
+- Header : marque et version seulement (le bouton haut-parleur, doublon de « Clic des crans », a été retiré).
 - Molettes : 20 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
   impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
 

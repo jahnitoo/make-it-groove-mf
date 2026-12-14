@@ -165,6 +165,19 @@ for (const [w, h] of [
   if (JSON.stringify(r0) !== JSON.stringify(r4)) console.log(r0, r4);
   for (const label of ["Décompte", "Accent temps 1", "Métronome"]) await page.getByRole("button", { name: label, exact: true }).click();
 
+  // -------- Header sans bouton, équilibre clic / rythme.
+  ok((await page.locator("header button").count()) === 0, "le header n'a plus de bouton (haut-parleur retiré)");
+  const rb = await rects(page, BLOCKS);
+  const fader = page.getByRole("slider", { name: /Équilibre entre le clic/ });
+  await fader.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(150);
+  const bal = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).balance);
+  const label = await page.locator(".setting", { hasText: "Équilibre clic" }).locator(".setting-val").textContent();
+  ok(Math.abs(bal - 0.7) < 1e-6 && /Clic\s+60 % · Rythme 100 %/.test(label), `fader : 0,5 → ${bal}, « ${label.trim()} »`);
+  ok(JSON.stringify(rb) === JSON.stringify(await rects(page, BLOCKS)), "bouger le fader ne déplace aucun bloc");
+  await page.getByRole("button", { name: "Centrer" }).click();
+
   // -------- Clavier : ↑ ↓ sur la molette qui a le focus, ← → pour changer de molette.
   await setCombo(page, ["noire", "noire", "noire", "noire"]);
   await page.waitForTimeout(200);

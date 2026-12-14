@@ -144,7 +144,7 @@ export function playSound(ctx: BaseAudioContext, dest: AudioNode, id: SoundId, t
 /** Clic discret du métronome de fond (et du décompte). */
 export function playTick(ctx: BaseAudioContext, dest: AudioNode, t: number, vel = 0.5, accent = false): void {
   const o = osc(ctx, "sine", accent ? 2400 : 1900, t, 0.04);
-  o.connect(env(ctx, t, 0.28 * vel, 0.025)).connect(dest);
+  o.connect(env(ctx, t, 0.5 * vel, 0.025)).connect(dest);
 }
 
 /** « Clic » mécanique d'un cran de molette. */

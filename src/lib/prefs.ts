@@ -12,7 +12,8 @@ export interface Prefs {
   countIn: boolean;
   /** Petit « clic » à chaque cran de molette. */
   detentClicks: boolean;
-  volume: number;
+  /** Équilibre clic du métronome (0) / son du rythme (1). Le volume général reste à fond. */
+  balance: number;
   /** Synchro image / son : correction en ms ajoutée à la latence annoncée par le navigateur (voir GrooveSettings). */
   avOffsetMs: number;
 }
@@ -25,7 +26,7 @@ export const DEFAULT_PREFS: Prefs = {
   backingClick: false,
   countIn: true,
   detentClicks: true,
-  volume: 0.8,
+  balance: 0.5,
   avOffsetMs: 0,
 };
 
@@ -54,7 +55,7 @@ export function loadPrefs(): Prefs {
       backingClick: bool(p.backingClick, DEFAULT_PREFS.backingClick),
       countIn: bool(p.countIn, DEFAULT_PREFS.countIn),
       detentClicks: bool(p.detentClicks, DEFAULT_PREFS.detentClicks),
-      volume: clamp(p.volume, 0, 1, DEFAULT_PREFS.volume),
+      balance: clamp(p.balance, 0, 1, DEFAULT_PREFS.balance),
       avOffsetMs: Math.round(clamp(p.avOffsetMs, AV_MIN, AV_MAX, DEFAULT_PREFS.avOffsetMs)),
     };
   } catch {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GroovePlayer, type Position } from "./audio/groove";
+import { GroovePlayer, mixGains, type Position } from "./audio/groove";
 import { SOUNDS, type SoundId } from "./audio/sounds";
-import { Logo, IconChain, IconClick, IconPause, IconPlay, IconShuffle } from "./components/Icons";
+import { Logo, IconChain, IconPause, IconPlay, IconShuffle } from "./components/Icons";
 import { SafeSlider } from "./components/SafeSlider";
 import { SoundCarousel } from "./components/SoundCarousel";
 import { Staff } from "./components/Staff";
@@ -60,7 +60,7 @@ export function App() {
         accent: prefs.accent,
         backingClick: prefs.backingClick,
         countIn: prefs.countIn,
-        volume: prefs.volume,
+        balance: prefs.balance,
         avOffsetMs: prefs.avOffsetMs,
       }),
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -74,7 +74,7 @@ export function App() {
       accent: prefs.accent,
       backingClick: prefs.backingClick,
       countIn: prefs.countIn,
-      volume: prefs.volume,
+      balance: prefs.balance,
       avOffsetMs: prefs.avOffsetMs,
     });
   }, [player, prefs]);
@@ -167,6 +167,9 @@ export function App() {
   const countBeat = pos && pos.countIn ? Math.floor((pos.abs + 96) / 24) : -1;
   const latencyMs = Math.round(player.outputLatency * 1000);
   const soundName = SOUNDS.find((s) => s.id === prefs.sound)?.name ?? "";
+  const mix = mixGains(prefs.balance);
+  const pct = (x: number) => String(Math.round(x * 100)).padStart(3, "\u2007");
+  const balanceText = `Clic ${pct(mix.click)} % · Rythme ${pct(mix.rhythm)} %`;
 
   const simplest = analysis.explanations.length === 0;
 
@@ -179,18 +182,6 @@ export function App() {
           <span className="version" title={`Commit ${__COMMIT__}`}>
             v{__APP_VERSION__} · {__BUILD_DATE__}
           </span>
-        </div>
-        <div className="topbar-controls">
-          <button
-            type="button"
-            className={`icon-btn${prefs.detentClicks ? " on" : ""}`}
-            aria-pressed={prefs.detentClicks}
-            aria-label="Clic sonore des crans de molette"
-            title={prefs.detentClicks ? "Clic des crans : activé" : "Clic des crans : désactivé"}
-            onClick={() => set("detentClicks", !prefs.detentClicks)}
-          >
-            <IconClick on={prefs.detentClicks} />
-          </button>
         </div>
       </header>
 
@@ -332,17 +323,32 @@ export function App() {
           </div>
           <div className="setting">
             <div className="setting-title">
-              Volume<span className="setting-val">{Math.round(prefs.volume * 100)} %</span>
+              Équilibre clic / rythme
+              <span className="setting-val">{balanceText}</span>
             </div>
-            <SafeSlider
-              value={prefs.volume}
-              min={0}
-              max={1}
-              step={0.05}
-              onChange={(v) => set("volume", v)}
-              ariaLabel="Volume"
-              valueText={`${Math.round(prefs.volume * 100)} %`}
-            />
+            <div className="balance">
+              <span className="balance-end">Clic</span>
+              <SafeSlider
+                value={prefs.balance}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(v) => set("balance", v)}
+                ariaLabel="Équilibre entre le clic du métronome et le son du rythme"
+                valueText={balanceText}
+              />
+              <span className="balance-end right">Rythme</span>
+            </div>
+            <p className="setting-help">
+              À gauche le clic du métronome (option « Métronome »), à droite le son du rythme. Au centre, les deux sont à
+              fond.
+              Le volume général se règle avec le téléphone.
+            </p>
+            <div className="setting-actions">
+              <button type="button" className="pill" disabled={prefs.balance === 0.5} onClick={() => set("balance", 0.5)}>
+                Centrer
+              </button>
+            </div>
           </div>
           <div className="setting">
             <div className="setting-title">

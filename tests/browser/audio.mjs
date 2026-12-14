@@ -61,7 +61,7 @@ for (const [name, r] of Object.entries(sounds)) {
 // ---- Séquenceur ----
 const seq = await page.evaluate(async () => {
   const { GroovePlayer } = window.__audio;
-  const p = new GroovePlayer({ bpm: 60, sound: "caisse", accent: true, backingClick: true, countIn: true, volume: 0.5, avOffsetMs: 0 });
+  const p = new GroovePlayer({ bpm: 60, sound: "caisse", accent: true, backingClick: true, countIn: true, balance: 0.5, avOffsetMs: 0 });
   p.log = [];
   // 2 croches, noire, croche pointée + double, triolet : attaques variées.
   p.setPattern({ attacks: [0, 12, 24, 48, 66, 72, 80, 88], marks: [] });
