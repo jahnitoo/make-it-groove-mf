@@ -8,7 +8,7 @@ import { FACES, type FaceId, type Sym } from "../theory/model";
 import { figureSvg } from "../notation/vex";
 import { IconChain, IconDown, IconUp } from "./Icons";
 
-const N = FACES.length; // 18 faces, 20° chacune
+const N = FACES.length; // 22 faces
 const STEP_DEG = 360 / N;
 
 export function faceSyms(id: FaceId): { syms: Sym[]; tieIn: boolean } {

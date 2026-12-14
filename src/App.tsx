@@ -319,7 +319,7 @@ export function App() {
               Son<span className="setting-val">{soundName}</span>
             </div>
             <SoundCarousel value={prefs.sound} onChange={chooseSound} reducedMotion={reducedMotion} />
-            <p className="setting-help">Chaque son est synthétisé dans le navigateur. Un aperçu est joué à chaque changement.</p>
+            <p className="setting-help">Sons enregistrés sur une vraie batterie, ou synthétisés (« synthé »). Un aperçu est joué à chaque changement.</p>
           </div>
           <div className="setting">
             <div className="setting-title">

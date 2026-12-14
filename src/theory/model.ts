@@ -5,7 +5,10 @@ export const BEAT = 24;
 export const BEATS = 4;
 export const MEASURE = BEAT * BEATS; // 96
 
-/** Un morceau de figure à l'intérieur d'un temps. Une durée de 8 ticks est une croche de triolet. */
+/**
+ * Un morceau de figure à l'intérieur d'un temps. Une durée de 8 ticks est une croche de triolet,
+ * une durée de 4 ticks une double croche de sextolet.
+ */
 export interface Piece {
   dur: number;
   rest: boolean;
@@ -27,7 +30,9 @@ export type FaceId =
   | "triolet"
   | "swing"
   | "triolet-trou"
+  | "sextolet"
   | "8t"
+  | "2t-silence"
   | "tenu"
   | "blanche"
   | "blanche-pointee"
@@ -66,7 +71,11 @@ export const FACES: Face[] = [
   // Croches swing : le triolet sans la note du milieu, tenu (noire + croche) ou remplacé par un silence.
   { id: "swing", name: "Swing : noire + croche (triolet)", kind: "beat", span: 1, pieces: [n(16), n(8)] },
   { id: "triolet-trou", name: "Triolet sans la note du milieu", kind: "beat", span: 1, pieces: [n(8), r(8), n(8)] },
+  // Sextolet : 6 doubles croches dans le temps (au lieu de 4), 4 ticks chacune.
+  { id: "sextolet", name: "Sextolet de doubles", kind: "beat", span: 1, pieces: Array.from({ length: 6 }, () => n(4)) },
   { id: "8t", name: "8 triples croches", kind: "beat", span: 1, pieces: Array.from({ length: 8 }, () => n(3)) },
+  // Deux triples croches au début du temps, puis silence (quart de soupir + demi-soupir).
+  { id: "2t-silence", name: "2 triples + silence", kind: "beat", span: 1, pieces: [n(3), n(3), r(6), r(12)] },
   { id: "tenu", name: "Tenu", kind: "tenu", span: 1, pieces: [] },
   { id: "blanche", name: "Blanche", kind: "long", span: 2, pieces: [] },
   { id: "blanche-pointee", name: "Blanche pointée", kind: "long", span: 3, pieces: [] },
@@ -78,7 +87,7 @@ export const FACE_BY_ID: Record<FaceId, Face> = Object.fromEntries(FACES.map((f)
 /**
  * Symbole écrit sur la portée.
  * - tie : la note est liée au symbole suivant ;
- * - dur 8 (ou un multiple impair de 8) : croche de triolet.
+ * - dur 8 (ou un multiple impair de 8) : croche de triolet ; dur 4 : double croche de sextolet.
  */
 export interface Sym {
   start: number;
@@ -94,7 +103,10 @@ export interface RhythmEvent {
   rest: boolean;
 }
 
+/** Durée irrégulière (triolet, sextolet) : ne tombe pas sur la grille binaire de 3 ticks. */
 export const isTriplet = (dur: number) => dur % 3 !== 0;
+/** Double croche de sextolet. */
+export const isSextuplet = (dur: number) => dur === 4;
 
 /** Nom d'un symbole en français (pour les explications). */
 export function symName(s: Sym): string {
@@ -124,6 +136,8 @@ export function symName(s: Sym): string {
       return "noire de triolet";
     case 8:
       return "croche de triolet";
+    case 4:
+      return "double croche de sextolet";
     case 6:
       return "double croche";
     case 3:

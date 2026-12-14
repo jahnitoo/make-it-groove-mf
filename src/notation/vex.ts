@@ -1,6 +1,6 @@
 // Dessin VexFlow : une mesure sur une portée de percussion à une ligne, en couleurs claires sur fond sombre.
 import { Beam, Dot, Formatter, Renderer, Stave, StaveNote, StaveTie, Tuplet, Voice } from "vexflow/bravura";
-import { BEAT, MEASURE, isTriplet, type Sym } from "../theory/model";
+import { BEAT, MEASURE, isSextuplet, isTriplet, type Sym } from "../theory/model";
 
 export const INK = "#dfe7f0";
 export const MUTED = "#8494a8";
@@ -89,7 +89,7 @@ export function drawSyms(host: HTMLElement, syms: Sym[], o: DrawOptions): Drawn 
     return n;
   });
 
-  // Triolets : par temps, trois croches de triolet.
+  // Triolets (3 pour 2) et sextolets (6 pour 4), par temps.
   const tuplets: Tuplet[] = [];
   for (let b = 0; b < 4; b++) {
     const idx = syms.map((s, i) => [s, i] as const).filter(([s]) => isTriplet(s.dur) && Math.floor(s.start / BEAT) === b);
@@ -97,10 +97,11 @@ export function drawSyms(host: HTMLElement, syms: Sym[], o: DrawOptions): Drawn 
       // Crochet visible quand le triolet n'est pas entièrement sous une ligature (swing, silence au milieu).
       const ids = idx.map(([, i]) => i);
       const beamed = o.beams.some((g) => ids.every((i) => g.includes(i)));
+      const six = idx.some(([s]) => isSextuplet(s.dur));
       tuplets.push(
         new Tuplet(
           ids.map((i) => notes[i]),
-          { num_notes: 3, notes_occupied: 2, bracketed: !beamed, ratioed: false } as never,
+          { num_notes: six ? 6 : 3, notes_occupied: six ? 4 : 2, bracketed: !beamed, ratioed: false } as never,
         ),
       );
     }

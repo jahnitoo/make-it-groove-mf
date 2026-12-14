@@ -149,6 +149,33 @@ group("cas nommés", () => {
     expect(a.metronome?.text).toBe("noire de triolet – croche de triolet – noire – noire – noire");
   });
 
+  it("sextolet : inchangé, 6 doubles sous une ligature", () => {
+    const a = analyze(["sextolet", "noire", "sextolet", "noire"]);
+    expect(fmt(a.recommended)).toBe("n4 n4 n4 n4 n4 n4 n24 n4 n4 n4 n4 n4 n4 n24");
+    expect(fmt(a.recommended)).toBe(fmt(a.literal));
+    expect(a.recommendedBeams).toEqual([
+      [0, 1, 2, 3, 4, 5],
+      [7, 8, 9, 10, 11, 12],
+    ]);
+    expect(describe(a.recommended)).toContain("double croche de sextolet");
+  });
+
+  it("sextolet tenu : la dernière double de sextolet reste liée, jamais fusionnée au binaire", () => {
+    expect(rec(["sextolet", "tenu", "noire", "noire"])).toBe("n4 n4 n4 n4 n4 n4~ n24 n24 n24");
+  });
+
+  it("2 triples croches + silence : quart de soupir puis demi-soupir, déjà la plus simple", () => {
+    const a = analyze(["2t-silence", "noire", "2t-silence", "soupir"]);
+    expect(fmt(a.recommended)).toBe("n3 n3 r6 r12 n24 n3 n3 r6 r12 r24");
+    expect(a.explanations).toEqual([]);
+    expect(a.recommendedBeams).toEqual([
+      [0, 1],
+      [5, 6],
+    ]);
+    // Au métronome, le silence se fond dans la seconde triple croche.
+    expect(fmt(a.metronome!.syms)).toBe("n3 n3~ n18 n24 n3 n3~ n18~ n24");
+  });
+
   it("swing tenu : la croche de triolet reste liée, jamais fusionnée au binaire", () => {
     expect(rec(["swing", "tenu", "noire", "noire"])).toBe("n16 n8~ n24 n24 n24");
   });

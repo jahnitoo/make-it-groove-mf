@@ -16,6 +16,8 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
 - Croches swing : « Swing : noire + croche (triolet) » et « Triolet sans la note du milieu »
   (croche, demi-soupir de triolet, croche). La seconde n'est pas réécrite (durées différentes),
   mais elle a le même rendu au métronome que la première.
+- Sextolet de doubles (6 × 4 ticks, chiffre 6, jamais fusionné au binaire) et « 2 triples croches
+  + silence » (le silence s'écrit quart de soupir + demi-soupir, déjà dans la face).
 - Exception assumée à « jamais plus de symboles » : une blanche pointée choisie sur la molette 2
   devient noire liée à blanche (2 symboles au lieu d'1), pour ne pas masquer le milieu de la mesure.
 - Une molette libérée (fin d'une figure longue) ou un « Tenu » devenu impossible repasse sur
@@ -30,7 +32,7 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   au centre 50 / 50, tout à droite le rythme seul à 100 % (mixGains dans src/audio/groove.ts).
   Le décompte reste à plein volume.
 - Header : marque et version seulement (le bouton haut-parleur, doublon de « Clic des crans », a été retiré).
-- Molettes : 20 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
+- Molettes : 22 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
   impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
 
 ## Leçons de Holy Pitch et Tune That Drum (à respecter)

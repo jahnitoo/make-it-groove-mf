@@ -11,7 +11,7 @@ function splitPartial(start: number, dur: number, allowDotted: boolean): { start
   while (left > 0) {
     const off = t % BEAT;
     // Une note garde sa figure à l'intérieur du temps (croche pointée, croche décalée, triolet…).
-    if (allowDotted && [3, 6, 8, 12, 16, 18, 24].includes(left)) {
+    if (allowDotted && [3, 4, 6, 8, 12, 16, 18, 24].includes(left)) {
       out.push({ start: t, dur: left });
       break;
     }
