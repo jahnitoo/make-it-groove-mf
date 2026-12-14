@@ -927,3 +927,36 @@ button:disabled {
 .balance-end.right {
   text-align: right;
 }
+
+/* Vérification à l'œil du test de synchro : points allumés comme l'affichage de la lecture (pas de transition). */
+.sync-dots {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 10px 0;
+}
+.sync-dot {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface-2);
+}
+.sync-dot.one {
+  border-color: var(--muted);
+}
+.sync-dot.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.sync-adjust {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.sync-adjust .meta-num {
+  min-width: 7ch;
+  text-align: center;
+  white-space: pre;
+}

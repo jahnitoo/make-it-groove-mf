@@ -4,7 +4,7 @@
 //   (outputLatency + baseLatency) et du réglage manuel « Synchro image / son » (mesurable par taps).
 // - Changer de tempo ré-ancre l'horloge musicale sur le dernier événement planifié : ni trou ni saut.
 import { BEAT, MEASURE } from "../theory/model";
-import { playDetent, playSound, playTick, type SoundId } from "./sounds";
+import { playDetent, playSound, playTick, warmSamples, type SoundId } from "./sounds";
 
 const LOOKAHEAD_S = 0.12;
 const TIMER_MS = 25;
@@ -61,10 +61,13 @@ interface Point {
   click: boolean;
 }
 
-/** Gains du clic et du rythme pour un équilibre donné (0 = clic seul, 0,5 = les deux à fond, 1 = rythme seul). */
+/**
+ * Gains du clic et du rythme pour un équilibre donné : la somme fait toujours 100 %.
+ * 0 = clic 100 %, 0,5 = 50 / 50, 1 = rythme 100 %.
+ */
 export function mixGains(balance: number): { click: number; rhythm: number } {
   const b = Math.max(0, Math.min(1, balance));
-  return { click: Math.min(1, 2 * (1 - b)), rhythm: Math.min(1, 2 * b) };
+  return { click: 1 - b, rhythm: b };
 }
 
 export class GroovePlayer {
@@ -105,6 +108,7 @@ export class GroovePlayer {
       this.master.gain.value = 1;
       this.master.connect(comp).connect(ctx.destination);
       this.ctx = ctx;
+      warmSamples(ctx);
     }
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
     return this.ctx;
@@ -294,15 +298,22 @@ export class GroovePlayer {
     this.raf = requestAnimationFrame(this.dispatch);
   };
 
-  // ---------- Test de synchro image / son (taps sur un métronome) ----------
+  // ---------- Test de synchro image / son (taps sur un métronome, puis vérification à l'œil) ----------
   private calibTimer: number | null = null;
+  private calibBus: GainNode | null = null;
+  private calibRaf = 0;
+  /** Réglage essayé pendant la vérification à l'œil ; null = pas de flash (phase des taps). */
+  private calibOffsetMs: number | null = null;
+  private calibPending: { time: number; n: number }[] = [];
 
   /**
-   * Joue un clic à `bpm` sur l'horloge audio et renvoie, pour chaque clic, son heure en performance.now()
-   * (l'heure où le moteur audio le traite, la même référence que l'affichage pendant la lecture).
+   * Joue un clic à `bpm` sur l'horloge audio. Pour chaque clic n, `onClick(n, perfTime)` donne son heure en
+   * performance.now() (l'heure où le moteur audio le traite, la même référence que l'affichage en lecture).
+   * Avec setCalibrationFlash(ms), `onFlash(n)` est appelé exactement comme l'affichage de la lecture le serait
+   * avec ce réglage (même décalage, même boucle requestAnimationFrame sur currentTime).
    * À appeler dans un gestionnaire de clic (crée le contexte audio).
    */
-  startCalibration(bpm: number, onClick: (perfTime: number) => void): void {
+  startCalibration(bpm: number, onClick: (n: number, perfTime: number) => void, onFlash?: (n: number) => void): void {
     this.stop();
     this.stopCalibration();
     const ctx = this.ensureContext();
@@ -311,10 +322,15 @@ export class GroovePlayer {
     const interval = 60 / bpm;
     let next = ctx.currentTime + 0.4;
     let n = 0;
+    this.calibPending = [];
     const schedule = () => {
       while (next < ctx.currentTime + LOOKAHEAD_S) {
-        playSound(ctx, bus, "bip", next, n % 4 === 0 ? 0.95 : 0.7, n % 4 === 0);
-        onClick(performance.now() + (next - ctx.currentTime) * 1000);
+        const flash = this.calibOffsetMs !== null;
+        const total = this.outputLatency + (this.calibOffsetMs ?? 0) / 1000;
+        const at = next + (flash ? Math.max(0, -total) : 0);
+        playSound(ctx, bus, "bip", at, n % 4 === 0 ? 0.95 : 0.7, n % 4 === 0);
+        onClick(n, performance.now() + (next - ctx.currentTime) * 1000);
+        if (flash) this.calibPending.push({ time: next + Math.max(0, total), n });
         next += interval;
         n++;
       }
@@ -322,13 +338,28 @@ export class GroovePlayer {
     this.calibTimer = window.setInterval(schedule, TIMER_MS);
     schedule();
     this.calibBus = bus;
+    const loop = () => {
+      const now = ctx.currentTime;
+      let last: number | null = null;
+      while (this.calibPending.length && this.calibPending[0].time <= now) last = this.calibPending.shift()!.n;
+      if (last !== null && onFlash) onFlash(last);
+      this.calibRaf = requestAnimationFrame(loop);
+    };
+    this.calibRaf = requestAnimationFrame(loop);
   }
 
-  private calibBus: GainNode | null = null;
+  /** Active (ou change) le réglage essayé à l'œil. Les clics déjà planifiés gardent l'ancien. */
+  setCalibrationFlash(ms: number | null): void {
+    this.calibOffsetMs = ms;
+    if (ms === null) this.calibPending = [];
+  }
 
   stopCalibration(): void {
     if (this.calibTimer !== null) clearInterval(this.calibTimer);
     this.calibTimer = null;
+    cancelAnimationFrame(this.calibRaf);
+    this.calibOffsetMs = null;
+    this.calibPending = [];
     if (this.calibBus && this.ctx) {
       const bus = this.calibBus;
       bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);

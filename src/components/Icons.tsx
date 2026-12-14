@@ -1,5 +1,5 @@
 // Icônes SVG inline (pas d'emoji).
-import type { SoundId } from "../audio/sounds";
+import type { SoundIconKind } from "../audio/sounds";
 
 type P = { size?: number };
 const base = (size: number) => ({
@@ -95,7 +95,7 @@ export const IconClick = ({ on, size = 20 }: P & { on: boolean }) => (
 );
 
 /** Petite icône de chaque son du carrousel. */
-export function SoundIcon({ id, size = 28 }: { id: SoundId; size?: number }) {
+export function SoundIcon({ id, size = 28 }: { id: SoundIconKind; size?: number }) {
   const p = base(size);
   switch (id) {
     case "bip":
@@ -112,6 +112,21 @@ export function SoundIcon({ id, size = 28 }: { id: SoundId; size?: number }) {
           <ellipse cx="12" cy="9" rx="8" ry="3" />
           <path d="M4 9v6c0 1.7 3.6 3 8 3s8-1.3 8-3V9" />
           <path d="M8 4l3 4M18 3l-4 5" />
+        </svg>
+      );
+    case "cercle":
+      return (
+        <svg {...p}>
+          <ellipse cx="12" cy="11" rx="8" ry="3" />
+          <path d="M4 11v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5" />
+          <path d="M6 10.5L21 4" />
+        </svg>
+      );
+    case "claves":
+      return (
+        <svg {...p}>
+          <path d="M3 17L17 7" strokeWidth="3" />
+          <path d="M7 4l14 11" strokeWidth="3" />
         </svg>
       );
     case "woodblock":

@@ -77,7 +77,7 @@ export function SoundCarousel({ value, onChange, reducedMotion }: Props) {
         >
           {SOUNDS.map((s, i) => (
             <div key={s.id} className={`carousel-item${i === idx ? " on" : ""}`} aria-hidden={i !== idx}>
-              <SoundIcon id={s.id} />
+              <SoundIcon id={s.icon} />
               <span>{s.name}</span>
             </div>
           ))}

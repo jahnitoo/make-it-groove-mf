@@ -34,12 +34,20 @@ src/
     combination.ts  validité, verrouillage des figures longues, écriture littérale, normalisation
     engrave.ts      écriture recommandée, ligatures, explications, « même rendu au métronome »
   audio/
-    sounds.ts       7 sons synthétisés en Web Audio (aucun fichier audio)
-    groove.ts       séquenceur à anticipation, décompte, accent, métronome de fond
+    sounds.ts       7 sons réels (échantillons) et 7 sons synthétisés en Web Audio
+    samples.ts      échantillons embarqués (généré par scripts/make-samples.py)
+    groove.ts       séquenceur à anticipation, décompte, accent, métronome de fond, équilibre clic / rythme
   notation/vex.ts   dessin VexFlow 4.2.5 (portée à une ligne, couleurs claires)
   components/       Wheel (molette 3D), Staff, Tempo, SoundCarousel, SafeSlider, Icons
   lib/              prefs (localStorage « makeitgroove. »), tapTempo, tapSync (test de synchro), wakeLock
 tests/
-  theory.test.ts, tapTempo.test.ts   vitest
+  theory.test.ts, tapTempo.test.ts, tapSync.test.ts, mix.test.ts   vitest
   browser/audio.mjs, browser/ui.mjs  Playwright
 ```
+
+## Sons
+
+Les sons réels (caisse claire, rimshot, coup de cercle, charleston, grosse caisse, cloche, claves) viennent de
+[Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), sous licence CC0 1.0. Ils sont calés sur
+leur attaque, raccourcis et embarqués dans le bundle (mono, 22 050 Hz, mu-law 8 bits) : aucun fichier à charger.
+Pour les régénérer : `python3 scripts/make-samples.py <clone de virtuosity_drums>` (ffmpeg et numpy requis).

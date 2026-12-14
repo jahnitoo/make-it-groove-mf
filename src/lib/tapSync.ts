@@ -26,18 +26,52 @@ export function median(values: number[]): number {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-/**
- * Retard d'un tap par rapport au clic qui l'a déclenché.
- * Un tap ne peut pas précéder de beaucoup le clic : on cherche le clic dans [tap - interval + 150, tap + 150].
- * À 100 BPM (600 ms), on mesure donc de -150 à +450 ms ; à 60 BPM, de -150 à +850 ms.
- */
-export function tapDelay(tap: number, clicks: number[], intervalMs: number, lead = 150): number | null {
-  let best: number | null = null;
-  for (const c of clicks) {
-    const d = tap - c;
-    if (d >= -lead && d < intervalMs - lead) best = d;
+const mod = (x: number, m: number) => ((x % m) + m) % m;
+
+/** Moyenne circulaire de phases dans [0, période) : insensible au passage d'un bord à l'autre. */
+export function circularMean(phases: number[], period: number): number {
+  let x = 0;
+  let y = 0;
+  for (const p of phases) {
+    const a = (p / period) * 2 * Math.PI;
+    x += Math.cos(a);
+    y += Math.sin(a);
   }
-  return best;
+  return mod((Math.atan2(y, x) / (2 * Math.PI)) * period, period);
+}
+
+/**
+ * Heure (performance.now) du clic n° 0, déduite de tous les clics : médiane de (heure du clic n − n × intervalle).
+ * Les clics sont réguliers sur l'horloge audio ; la médiane gomme le bruit de conversion vers performance.now.
+ */
+export function clickOrigin(clicks: { n: number; perf: number }[], intervalMs: number): number | null {
+  if (!clicks.length) return null;
+  return median(clicks.map((c) => c.perf - c.n * intervalMs));
+}
+
+/**
+ * Plus petit retard plausible : un tap ne précède guère le son (100 ms au plus). Si le navigateur annonce une grosse
+ * latence (Bluetooth), la plage d'une période est centrée sur elle (+30 ms de geste).
+ * À 100 BPM sans latence annoncée : retards de -100 à +500 ms ; à 60 BPM : de -100 à +900 ms.
+ */
+export function minDelay(autoLatencyMs: number, intervalMs: number): number {
+  return Math.max(-100, autoLatencyMs + 30 - intervalMs / 2);
+}
+
+/**
+ * Retard de chaque tap sur le clic qui l'a provoqué.
+ * On ne cherche plus le clic dans une fenêtre fixe (à 100 BPM, un retard proche du bord faisait basculer les taps
+ * d'un clic à l'autre : +440 ms puis -160 ms, mesure inutilisable). On prend la phase des taps sur la grille des clics,
+ * leur centre circulaire (sur les taps après l'échauffement), placé dans [minMs, minMs + période) ; chaque tap est
+ * ensuite compté au plus près de ce centre, à ± une demi-période : aucun basculement d'un tap à l'autre.
+ */
+export function tapDelays(taps: number[], origin: number, intervalMs: number, minMs: number): number[] {
+  if (!taps.length) return [];
+  const phases = taps.map((t) => mod(t - origin, intervalMs));
+  const ref = phases.length > WARMUP ? phases.slice(WARMUP) : phases;
+  let center = circularMean(ref, intervalMs);
+  center = minMs + mod(center - minMs, intervalMs);
+  return phases.map((p) => center + mod(p - center + intervalMs / 2, intervalMs) - intervalMs / 2);
 }
 
 export function syncStats(delays: number[]): SyncStats {

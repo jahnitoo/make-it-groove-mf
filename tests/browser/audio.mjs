@@ -1,5 +1,6 @@
 // Vérification sans oreilles du son et du séquenceur, dans Chromium headless.
-// - chaque son rendu en OfflineAudioContext : pas silencieux, pas saturé, décroissant ;
+// - chaque son rendu en OfflineAudioContext : pas silencieux, pas saturé, décroissant, attaque à l'heure
+//   (≤ 4 ms : les échantillons réels sont calés sur leur attaque) ;
 // - séquenceur : intervalles = 60 / BPM / 24 par tick à 60 puis 180 BPM, et changement de
 //   tempo en pleine lecture sans trou ni saut.
 // Lancer : node tests/browser/audio.mjs
@@ -39,8 +40,11 @@ const sounds = await page.evaluate(async () => {
       return Math.sqrt(s / (b - a));
     };
     const n = d.length;
+    // Attaque : premier échantillon à 10 % de la crête (le son doit tomber sur l'heure planifiée).
+    let onset = 0;
+    while (onset < n && Math.abs(d[onset]) < 0.1 * peak) onset++;
     // Énergie sur les 50 premières ms et sur la fin du rendu.
-    return { peak, early: rms(0, 2205), late: rms(n - 4410, n), total: rms(0, n) };
+    return { peak, onset: (onset / 44100) * 1000, early: rms(0, 2205), late: rms(n - 4410, n), total: rms(0, n) };
   };
   const out = {};
   for (const s of SOUNDS) {
@@ -53,15 +57,15 @@ const sounds = await page.evaluate(async () => {
 });
 for (const [name, r] of Object.entries(sounds)) {
   ok(
-    r.peak > 0.02 && r.peak <= 1 && r.late < r.early / 20,
-    `${name} : crête ${r.peak.toFixed(3)}, RMS début ${r.early.toFixed(4)}, fin ${r.late.toExponential(1)}`,
+    r.peak > 0.02 && r.peak <= 1 && r.late < r.early / 20 && r.onset <= 4,
+    `${name} : crête ${r.peak.toFixed(3)}, attaque ${r.onset.toFixed(1)} ms, RMS début ${r.early.toFixed(4)}, fin ${r.late.toExponential(1)}`,
   );
 }
 
 // ---- Séquenceur ----
 const seq = await page.evaluate(async () => {
   const { GroovePlayer } = window.__audio;
-  const p = new GroovePlayer({ bpm: 60, sound: "caisse", accent: true, backingClick: true, countIn: true, balance: 0.5, avOffsetMs: 0 });
+  const p = new GroovePlayer({ bpm: 60, sound: "caisse-reelle", accent: true, backingClick: true, countIn: true, balance: 0.5, avOffsetMs: 0 });
   p.log = [];
   // 2 croches, noire, croche pointée + double, triolet : attaques variées.
   p.setPattern({ attacks: [0, 12, 24, 48, 66, 72, 80, 88], marks: [] });

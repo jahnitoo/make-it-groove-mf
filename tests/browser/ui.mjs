@@ -174,7 +174,7 @@ for (const [w, h] of [
   await page.waitForTimeout(150);
   const bal = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).balance);
   const label = await page.locator(".setting", { hasText: "Équilibre clic" }).locator(".setting-val").textContent();
-  ok(Math.abs(bal - 0.7) < 1e-6 && /Clic\s+60 % · Rythme 100 %/.test(label), `fader : 0,5 → ${bal}, « ${label.trim()} »`);
+  ok(Math.abs(bal - 0.7) < 1e-6 && /Clic\s+30 % · Rythme\s+70 %/.test(label), `fader : 0,5 → ${bal}, « ${label.trim()} »`);
   ok(JSON.stringify(rb) === JSON.stringify(await rects(page, BLOCKS)), "bouger le fader ne déplace aucun bloc");
   await page.getByRole("button", { name: "Centrer" }).click();
 
@@ -339,30 +339,65 @@ for (const [w, h] of [
   const { ctx, page, errors } = await open({ viewport: { width: 412, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await page.getByRole("button", { name: "Tester", exact: true }).click();
   await shot(page, "synchro-intro");
-  // Taps simulés 120 ms après chaque clic (heure du moteur audio), comme un son qui arrive en retard.
-  const DELAY = 120;
+  // Taps simulés 450 ms après chaque clic (heure du moteur audio), à 100 BPM : au bord de l'ancienne fenêtre fixe,
+  // là où les taps basculaient d'un clic à l'autre (v1.3.0). On note aussi l'heure de chaque clic et de chaque flash.
+  const DELAY = 450;
   await page.evaluate((delay) => {
     const p = window.__mig.player;
     const orig = p.startCalibration.bind(p);
-    p.startCalibration = (bpm, cb) =>
-      orig(bpm, (t) => {
-        cb(t);
-        setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " " })), Math.max(0, t + delay - performance.now()));
-      });
+    window.__clicks = new Map();
+    window.__flashes = [];
+    p.startCalibration = (bpm, cb, flash) =>
+      orig(
+        bpm,
+        (n, t) => {
+          cb(n, t);
+          window.__clicks.set(n, t);
+          if (!window.__stopTaps)
+            setTimeout(
+              () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " " })),
+              Math.max(0, t + delay - performance.now()),
+            );
+        },
+        (n) => {
+          window.__flashes.push({ n, at: performance.now() });
+          flash(n);
+        },
+      );
   }, DELAY);
   await page.getByRole("button", { name: "Démarrer" }).click();
   await page.waitForTimeout(2500);
   await shot(page, "synchro-taps");
-  await page.waitForSelector(".test-big", { timeout: 20000 });
-  await shot(page, "synchro-resultat");
-  const measured = Number((await page.textContent(".test-big")).replace(/[^0-9-]/g, ""));
+  await page.waitForSelector(".sync-dots", { timeout: 30000 });
+  await page.evaluate(() => (window.__stopTaps = true));
+  const body = await page.textContent(".test-body");
+  const measured = Number(/Retard du son mesuré : (-?\d+)/.exec(body)[1]);
   const auto = await page.evaluate(() => Math.round(window.__mig.player.outputLatency * 1000));
-  ok(Math.abs(measured - DELAY) <= 15, `retard mesuré par taps : ${measured} ms pour ${DELAY} ms simulés`);
+  ok(Math.abs(measured - DELAY) <= 15, `100 BPM : retard mesuré par taps ${measured} ms pour ${DELAY} ms simulés`);
+  const trialOf = async () => Number((await page.textContent(".sync-adjust .meta-num")).replace("−", "-").replace(/[^0-9-]/g, ""));
+  const t0 = await trialOf();
+  ok(t0 <= measured - auto && t0 >= measured - auto - 60, `vérification à l'œil : départ ${t0} ms (mesuré − latence annoncée − ~2 images)`);
+  await page.getByRole("button", { name: "Image plus tard" }).click();
+  const t1 = await trialOf();
+  ok(t1 === t0 + 10, `« Image plus tard » : ${t0} → ${t1} ms`);
+  // Les flashs tombent à l'heure du clic + latence annoncée + réglage essayé (à une image près).
+  await page.evaluate(() => (window.__flashes.length = 0));
+  await page.waitForTimeout(2600);
+  await shot(page, "synchro-resultat");
+  // Le premier flash peut encore porter l'ancien réglage (déjà planifié dans la fenêtre d'anticipation).
+  const lags = await page.evaluate(() => window.__flashes.slice(1).map((f) => f.at - window.__clicks.get(f.n)));
+  const want = Math.max(0, t1 + auto); // réglage négatif : c'est le son qu'on retarde
+  const offBy = lags.map((l) => l - want);
+  ok(
+    lags.length >= 3 && offBy.every((d) => d >= -2 && d <= 40),
+    `flashs : ${lags.length}, décalés de ${lags.map((l) => Math.round(l)).join(", ")} ms pour ${want} ms voulus (une image de marge)`,
+  );
+  ok((await page.locator(".sync-dot.on").count()) === 1, "un seul point allumé à la fois");
   const applyLabel = await page.getByRole("button", { name: /^Appliquer/ }).textContent();
   await page.getByRole("button", { name: /^Appliquer/ }).click();
   await page.waitForTimeout(200);
   const av = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).avOffsetMs);
-  ok(Math.abs(av - (measured - auto)) <= 3 && applyLabel.includes(String(av)), `réglage appliqué : ${av} ms (= mesuré ${measured} − latence annoncée ${auto}, arrondi à 5)`);
+  ok(av === t1 && applyLabel.includes(String(av)), `réglage appliqué : ${av} ms (celui vérifié à l'œil)`);
   ok((await page.locator(".test-screen").count()) === 0, "l'écran de test se ferme après « Appliquer »");
   const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
   ok(m.sw <= m.iw && errors.length === 0, `synchro : pas de défilement horizontal, aucune erreur ${errors.join(" | ")}`);

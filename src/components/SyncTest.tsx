@@ -1,11 +1,13 @@
-// Test de synchro image / son par taps, adapté de Holy Pitch (src/components/LatencyTest.tsx, test « image »).
-// Un métronome joue sur l'horloge audio de l'app ; on tape à chaque clic ENTENDU. La médiane des écarts
-// tap - clic est le retard du son ; on en déduit le réglage, moins la latence déjà compensée.
-// Pas de repère visuel du clic : on doit taper sur ce qu'on entend, pas sur ce qu'on voit.
+// Test de synchro image / son, en deux temps.
+// 1. Taps (adapté de Holy Pitch, test « image ») : un métronome joue sur l'horloge audio ; on tape à chaque clic
+//    ENTENDU. La médiane des écarts tap − clic est le retard du son. Pas de repère visuel pendant les taps.
+// 2. Vérification à l'œil : le métronome continue et des points s'allument exactement comme l'affichage de la
+//    lecture le ferait avec le réglage essayé. Point de départ : retard mesuré moins ~2 images d'écran (le temps
+//    qu'une image calculée met à s'afficher, que les taps ne voient pas) ; on ajuste par pas de 10 ms à l'œil.
 import { useEffect, useRef, useState } from "react";
 import type { GroovePlayer } from "../audio/groove";
 import { AV_MAX, AV_MIN } from "../lib/prefs";
-import { MAX_EVENTS, WARMUP, WINDOW, offsetFromDelay, syncStats, tapDelay } from "../lib/tapSync";
+import { MAX_EVENTS, WARMUP, WINDOW, clickOrigin, median, offsetFromDelay, minDelay, syncStats, tapDelays } from "../lib/tapSync";
 import { IconPlay } from "./Icons";
 
 interface Props {
@@ -22,8 +24,11 @@ export function SyncTest({ player, onApply, onClose }: Props) {
   const [delays, setDelays] = useState<number[]>([]);
   const [hit, setHit] = useState(0);
   const [autoMs, setAutoMs] = useState(0);
-  const clicksRef = useRef<number[]>([]);
-  const delaysRef = useRef<number[]>([]);
+  const [trial, setTrial] = useState<number | null>(null);
+  const [flash, setFlash] = useState<number | null>(null);
+  const clicksRef = useRef<{ n: number; perf: number }[]>([]);
+  const tapsRef = useRef<number[]>([]);
+  const framesRef = useRef<number[]>([]);
   const phaseRef = useRef<Phase>("intro");
   phaseRef.current = phase;
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -32,35 +37,85 @@ export function SyncTest({ player, onApply, onClose }: Props) {
   const stats = syncStats(delays);
   const result = stats.estimate === null ? null : offsetFromDelay(stats.estimate, autoMs, AV_MIN, AV_MAX);
 
+  const tryOffset = (ms: number) => {
+    const v = Math.max(AV_MIN, Math.min(AV_MAX, ms));
+    setTrial(v);
+    player.setCalibrationFlash(v);
+  };
+
   const finish = () => {
-    player.stopCalibration();
-    setAutoMs(Math.round(player.outputLatency * 1000));
+    const auto = Math.round(player.outputLatency * 1000);
+    setAutoMs(auto);
     setPhase("done");
+    const s = syncStats(computeDelays());
+    if (s.estimate === null) {
+      player.stopCalibration();
+      return;
+    }
+    // Le métronome continue : vérification à l'œil, en partant du retard mesuré moins ~2 images d'écran.
+    const frame = framesRef.current.length ? median(framesRef.current) : 1000 / 60;
+    tryOffset(offsetFromDelay(s.estimate - 2 * frame, auto, AV_MIN, AV_MAX));
+  };
+
+  /** Retards de tous les taps, recalculés à chaque tap (le centre de phase s'affine). */
+  const computeDelays = () => {
+    const origin = clickOrigin(clicksRef.current, interval);
+    if (origin === null) return [];
+    return tapDelays(tapsRef.current, origin, interval, minDelay(player.outputLatency * 1000, interval));
   };
 
   const register = (t: number) => {
-    if (phaseRef.current !== "running") return;
+    if (phaseRef.current !== "running" || !clicksRef.current.length) return;
     setHit((h) => h + 1);
-    const d = tapDelay(t, clicksRef.current, interval);
-    if (d === null) return;
-    delaysRef.current = [...delaysRef.current, d];
-    setDelays(delaysRef.current);
-    const s = syncStats(delaysRef.current);
-    if (s.stable || delaysRef.current.length >= MAX_EVENTS + WARMUP) finish();
+    tapsRef.current = [...tapsRef.current, t];
+    const d = computeDelays();
+    setDelays(d);
+    const s = syncStats(d);
+    if (s.stable || d.length >= MAX_EVENTS + WARMUP) finish();
+  };
+
+  /** Heure du tap : celle de l'événement (plus juste que l'heure de traitement), sinon maintenant. */
+  const tapTime = (e: { timeStamp: number }) => {
+    const now = performance.now();
+    return e.timeStamp > 0 && e.timeStamp <= now && now - e.timeStamp < 500 ? e.timeStamp : now;
   };
 
   const start = () => {
     clicksRef.current = [];
-    delaysRef.current = [];
+    tapsRef.current = [];
+    framesRef.current = [];
     setDelays([]);
+    setTrial(null);
+    setFlash(null);
     // Contexte audio créé ici, dans le clic.
-    player.startCalibration(bpm, (perf) => {
-      clicksRef.current.push(perf);
-      if (clicksRef.current.length > 64) clicksRef.current.shift();
-    });
+    player.startCalibration(
+      bpm,
+      (n, perf) => {
+        clicksRef.current.push({ n, perf });
+        if (clicksRef.current.length > 64) clicksRef.current.shift();
+      },
+      (n) => setFlash(n),
+    );
     setAutoMs(Math.round(player.outputLatency * 1000));
     setPhase("running");
   };
+
+  // Durée d'une image d'écran (60, 90, 120 Hz…), mesurée pendant les taps.
+  useEffect(() => {
+    if (phase !== "running") return;
+    let raf = 0;
+    let last = 0;
+    const loop = (ts: number) => {
+      if (last) {
+        framesRef.current.push(ts - last);
+        if (framesRef.current.length > 120) framesRef.current.shift();
+      }
+      last = ts;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
 
   // Barre d'espace / Entrée = tap, en plus du gros bouton. Échap ferme.
   useEffect(() => {
@@ -73,7 +128,7 @@ export function SyncTest({ player, onApply, onClose }: Props) {
       if (e.code === "Space" || e.key === "Enter") {
         e.preventDefault();
         e.stopPropagation();
-        if (!e.repeat) register(performance.now());
+        if (!e.repeat) register(tapTime(e));
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -134,7 +189,7 @@ export function SyncTest({ player, onApply, onClose }: Props) {
             className="tap-pad"
             onPointerDown={(e) => {
               e.preventDefault();
-              register(performance.now());
+              register(tapTime(e));
             }}
             aria-label="Taper sur chaque clic entendu"
           >
@@ -183,38 +238,58 @@ export function SyncTest({ player, onApply, onClose }: Props) {
 
       {phase === "done" && (
         <div className="test-body">
-          {result === null || stats.estimate === null ? (
+          {result === null || stats.estimate === null || trial === null ? (
             <p className="error">Pas assez de taps pour mesurer. Recommencez.</p>
           ) : (
             <>
-              <span className="key-caption">Retard du son mesuré</span>
-              <span className="test-big">
-                {stats.estimate}
-                <small> ms</small>
-              </span>
               <p className="setting-help">
-                {stats.count} mesures, régularité ±{stats.spread} ms. {!stats.stable && "Mesure irrégulière : à refaire si possible. "}
-                Le navigateur annonce déjà {autoMs} ms de latence, compensés automatiquement : le réglage devient{" "}
-                <strong>
-                  {result > 0 ? "+" : ""}
-                  {result}{"\u00a0"}ms
-                </strong>
-                .
+                Retard du son mesuré : <strong>{stats.estimate}{"\u00a0"}ms</strong> ({stats.count} mesures, régularité ±
+                {stats.spread}{"\u00a0"}ms{!stats.stable && ", irrégulier : à refaire si possible"}). Le navigateur en annonce
+                déjà {autoMs}{"\u00a0"}ms.
               </p>
+              <span className="key-caption">Vérifiez à l'œil</span>
+              <div className="sync-dots" aria-hidden="true">
+                {[0, 1, 2, 3].map((b) => (
+                  <span key={b} className={`sync-dot${b === 0 ? " one" : ""}${flash !== null && flash % 4 === b ? " on" : ""}`} />
+                ))}
+              </div>
+              <p className="setting-help">
+                Chaque point doit s'allumer pile avec le clic. S'il s'allume après le son : « Image plus tôt ». S'il s'allume
+                avant : « Image plus tard ».
+              </p>
+              <div className="sync-adjust">
+                <button type="button" className="pill" disabled={trial <= AV_MIN} onClick={() => tryOffset(trial - 10)}>
+                  Image plus tôt
+                </button>
+                <span className="meta-num" aria-live="polite">
+                  {(trial > 0 ? "+" : trial < 0 ? "−" : "\u2007") + String(Math.abs(trial)).padStart(3, "\u2007")}
+                  <small> ms</small>
+                </span>
+                <button type="button" className="pill" disabled={trial >= AV_MAX} onClick={() => tryOffset(trial + 10)}>
+                  Image plus tard
+                </button>
+              </div>
               <button
                 type="button"
                 className="pill toggle on"
                 onClick={() => {
-                  onApply(result);
+                  onApply(trial);
                   onClose();
                 }}
               >
-                Appliquer {result > 0 ? "+" : ""}
-                {result} ms
+                Appliquer {trial > 0 ? "+" : ""}
+                {trial} ms
               </button>
             </>
           )}
-          <button type="button" className="pill" onClick={() => setPhase("intro")}>
+          <button
+            type="button"
+            className="pill"
+            onClick={() => {
+              player.stopCalibration();
+              setPhase("intro");
+            }}
+          >
             Recommencer
           </button>
         </div>

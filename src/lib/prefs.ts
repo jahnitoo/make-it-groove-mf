@@ -16,11 +16,21 @@ export interface Prefs {
   balance: number;
   /** Synchro image / son : correction en ms ajoutée à la latence annoncée par le navigateur (voir GrooveSettings). */
   avOffsetMs: number;
+  /** Version de la liste des sons (2 : échantillons réels ajoutés, v1.4.0). */
+  soundSet: number;
 }
+
+/** Passage à la v1.4.0 : un son synthétisé choisi avant l'arrivée des vrais sons devient son équivalent réel. */
+const TO_REAL: Partial<Record<SoundId, SoundId>> = {
+  caisse: "caisse-reelle",
+  charleston: "charleston-reel",
+  cloche: "cloche-reelle",
+  grosse: "grosse-reelle",
+};
 
 export const DEFAULT_PREFS: Prefs = {
   bpm: 90,
-  sound: "caisse",
+  sound: "caisse-reelle",
   combo: DEFAULT_COMBO,
   accent: true,
   backingClick: false,
@@ -28,6 +38,7 @@ export const DEFAULT_PREFS: Prefs = {
   detentClicks: true,
   balance: 0.5,
   avOffsetMs: 0,
+  soundSet: 2,
 };
 
 export const PREFS_KEY = "makeitgroove.prefs.v1";
@@ -46,6 +57,7 @@ export function loadPrefs(): Prefs {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
     const p = JSON.parse(raw) as Partial<Prefs>;
+    if (p.soundSet !== 2 && p.sound && TO_REAL[p.sound]) p.sound = TO_REAL[p.sound];
     const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
     return {
       bpm: Math.round(clamp(p.bpm, BPM_MIN, BPM_MAX, DEFAULT_PREFS.bpm)),
@@ -57,6 +69,7 @@ export function loadPrefs(): Prefs {
       detentClicks: bool(p.detentClicks, DEFAULT_PREFS.detentClicks),
       balance: clamp(p.balance, 0, 1, DEFAULT_PREFS.balance),
       avOffsetMs: Math.round(clamp(p.avOffsetMs, AV_MIN, AV_MAX, DEFAULT_PREFS.avOffsetMs)),
+      soundSet: 2,
     };
   } catch {
     /* stockage indisponible ou illisible */

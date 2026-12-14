@@ -1,22 +1,111 @@
-// Sons de percussion, tous synthétisés en Web Audio (aucun fichier audio).
+// Sons de percussion : échantillons réels (Virtuosity Drums, CC0, embarqués en mu-law dans samples.ts)
+// et sons synthétisés en Web Audio. Pas de fichier à charger : tout est dans le bundle, et les
+// échantillons sont décodés de façon synchrone, donc jouables dès le premier clic.
 // Chaque son se joue sur n'importe quel BaseAudioContext, y compris OfflineAudioContext (tests).
+import { SAMPLE_DATA, SAMPLE_RATE } from "./samples";
 
-export type SoundId = "bip" | "caisse" | "woodblock" | "charleston" | "cloche" | "mains" | "grosse";
+export type SoundId =
+  | "caisse-reelle"
+  | "rimshot"
+  | "cercle"
+  | "charleston-reel"
+  | "grosse-reelle"
+  | "cloche-reelle"
+  | "claves"
+  | "bip"
+  | "caisse"
+  | "woodblock"
+  | "charleston"
+  | "cloche"
+  | "mains"
+  | "grosse";
+
+export type SoundIconKind = "bip" | "caisse" | "cercle" | "woodblock" | "charleston" | "cloche" | "mains" | "grosse" | "claves";
 
 export interface SoundDef {
   id: SoundId;
   name: string;
+  icon: SoundIconKind;
+  /** Enregistrement réel (sinon synthèse). */
+  real: boolean;
 }
 
 export const SOUNDS: SoundDef[] = [
-  { id: "bip", name: "Bip de métronome" },
-  { id: "caisse", name: "Caisse claire" },
-  { id: "woodblock", name: "Woodblock" },
-  { id: "charleston", name: "Charleston" },
-  { id: "cloche", name: "Cloche" },
-  { id: "mains", name: "Claquement de mains" },
-  { id: "grosse", name: "Grosse caisse" },
+  { id: "caisse-reelle", name: "Caisse claire", icon: "caisse", real: true },
+  { id: "rimshot", name: "Rimshot", icon: "caisse", real: true },
+  { id: "cercle", name: "Coup de cercle (cross-stick)", icon: "cercle", real: true },
+  { id: "charleston-reel", name: "Charleston fermé", icon: "charleston", real: true },
+  { id: "grosse-reelle", name: "Grosse caisse", icon: "grosse", real: true },
+  { id: "cloche-reelle", name: "Cloche (cowbell)", icon: "cloche", real: true },
+  { id: "claves", name: "Claves", icon: "claves", real: true },
+  { id: "bip", name: "Bip de métronome", icon: "bip", real: false },
+  { id: "caisse", name: "Caisse claire (synthé)", icon: "caisse", real: false },
+  { id: "woodblock", name: "Woodblock (synthé)", icon: "woodblock", real: false },
+  { id: "charleston", name: "Charleston (synthé)", icon: "charleston", real: false },
+  { id: "cloche", name: "Cloche (synthé)", icon: "cloche", real: false },
+  { id: "mains", name: "Claquement de mains (synthé)", icon: "mains", real: false },
+  { id: "grosse", name: "Grosse caisse (synthé)", icon: "grosse", real: false },
 ];
+
+// ---------- Échantillons ----------
+let MULAW: Float32Array | null = null;
+
+function mulawTable(): Float32Array {
+  if (!MULAW) {
+    MULAW = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const y = (i / 255) * 2 - 1;
+      MULAW[i] = (Math.sign(y) * (Math.pow(256, Math.abs(y)) - 1)) / 255;
+    }
+  }
+  return MULAW;
+}
+
+/** Décode une couche mu-law base64 en échantillons flottants. */
+export function decodeMulaw(b64: string): Float32Array {
+  const bin = atob(b64);
+  const t = mulawTable();
+  const out = new Float32Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = t[bin.charCodeAt(i)];
+  return out;
+}
+
+const sampleCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer[]>>();
+
+function sampleBuffers(ctx: BaseAudioContext, id: string): AudioBuffer[] | null {
+  const data = SAMPLE_DATA[id];
+  if (!data) return null;
+  let m = sampleCache.get(ctx);
+  if (!m) sampleCache.set(ctx, (m = new Map()));
+  let bufs = m.get(id);
+  if (!bufs) {
+    bufs = data.layers.map((b64) => {
+      const pcm = decodeMulaw(b64);
+      const buf = ctx.createBuffer(1, pcm.length, SAMPLE_RATE);
+      buf.getChannelData(0).set(pcm);
+      return buf;
+    });
+    m.set(id, bufs);
+  }
+  return bufs;
+}
+
+/** Décode d'avance tous les échantillons (quelques ms), pour ne pas le faire au premier coup. */
+export function warmSamples(ctx: BaseAudioContext): void {
+  for (const id of Object.keys(SAMPLE_DATA)) sampleBuffers(ctx, id);
+}
+
+function playSample(ctx: BaseAudioContext, dest: AudioNode, id: string, t: number, v: number, accent: boolean): boolean {
+  const bufs = sampleBuffers(ctx, id);
+  if (!bufs) return false;
+  const src = ctx.createBufferSource();
+  src.buffer = bufs[accent ? 1 : 0];
+  const g = ctx.createGain();
+  g.gain.value = SAMPLE_DATA[id].gain * v;
+  src.connect(g).connect(dest);
+  src.start(t);
+  return true;
+}
 
 const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
 
@@ -77,6 +166,7 @@ function filter(ctx: BaseAudioContext, type: BiquadFilterType, freq: number, q =
  */
 export function playSound(ctx: BaseAudioContext, dest: AudioNode, id: SoundId, t: number, vel = 0.8, accent = false): void {
   const v = Math.max(0.05, Math.min(1, vel));
+  if (playSample(ctx, dest, id, t, v, accent)) return;
   switch (id) {
     case "bip": {
       const o = osc(ctx, "square", accent ? 1760 : 1320, t, 0.08);

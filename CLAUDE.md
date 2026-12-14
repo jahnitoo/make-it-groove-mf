@@ -20,11 +20,15 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   devient noire liée à blanche (2 symboles au lieu d'1), pour ne pas masquer le milieu de la mesure.
 - Une molette libérée (fin d'une figure longue) ou un « Tenu » devenu impossible repasse sur
   « Noire », avec un message.
-- VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~760 ko (~220 ko gzip),
-  surtout la police Bravura de VexFlow.
+- VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~965 ko (~350 ko gzip) :
+  la police Bravura de VexFlow et les échantillons (~185 ko).
+- Sons : 7 réels (Virtuosity Drums, CC0 ; scripts/make-samples.py, deux couches normal / accent, attaque
+  calée à 0, mu-law 8 bits décodé de façon synchrone) puis 7 synthétisés, gardés. Défaut : caisse claire
+  réelle ; les préférences d'avant la v1.4.0 passent du son synthétisé à son équivalent réel (soundSet 2).
 - Pas de réglage de volume : le volume général reste à fond (on le règle avec le téléphone). Un fader
-  « Équilibre clic / rythme » : à gauche le clic du métronome seul, au centre les deux à fond, à droite
-  le rythme seul (mixGains dans src/audio/groove.ts). Le décompte reste à plein volume.
+  « Équilibre clic / rythme » dont la somme fait toujours 100 % : tout à gauche le clic seul à 100 %,
+  au centre 50 / 50, tout à droite le rythme seul à 100 % (mixGains dans src/audio/groove.ts).
+  Le décompte reste à plein volume.
 - Header : marque et version seulement (le bouton haut-parleur, doublon de « Clic des crans », a été retiré).
 - Molettes : 20 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
   impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
@@ -37,10 +41,15 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   sert à le vérifier.
 - Créer l'AudioContext DIRECTEMENT dans le gestionnaire du clic, avant tout await, et resume().
 - Image / son : retard total = outputLatency + baseLatency + réglage avOffsetMs. Positif : l'image
-  attend le son ; négatif : c'est le son qu'on retarde. Le bouton « Tester » mesure le retard par taps
-  (médiane tap − clic, après 4 taps d'échauffement, fiable à ±25 ms sur 8 taps, comme Holy Pitch) et
-  applique : retard mesuré − latence annoncée par le navigateur. Pas de repère visuel du clic pendant
-  le test : on tape sur ce qu'on entend.
+  attend le son ; négatif : c'est le son qu'on retarde. Le bouton « Tester » fait deux choses :
+  1. taps sur le clic ENTENDU (sans repère visuel) : médiane tap − clic après 4 taps d'échauffement,
+     fiable à ±25 ms sur 8 taps. Heure du tap = event.timeStamp. Chaque tap est compté par sa phase
+     sur la grille des clics, autour du centre circulaire, dans [-100 ms, -100 ms + période) : plus de
+     fenêtre fixe (à 100 BPM, un retard proche de 450 ms basculait d'un clic à l'autre, v1.3.0) ;
+  2. vérification à l'œil : le métronome continue, 4 points s'allument par le même chemin que
+     l'affichage de la lecture (rAF sur currentTime, même décalage). Départ : retard mesuré − latence
+     annoncée − 2 images d'écran (les taps ne voient pas le temps d'affichage, d'où l'impression d'un
+     son en avance en v1.3.0) ; « Image plus tôt / plus tard » par 10 ms ; on applique ce qu'on a vu.
 - Jamais de livraison en fichier HTML à télécharger (file:// mal géré par Chrome et Opera).
 - Curseurs : SafeSlider (intention horizontale). Pour les tambours verticaux, l'intention ne
   marche pas : on bloque le tambour seulement et on laisse des marges pour défiler.

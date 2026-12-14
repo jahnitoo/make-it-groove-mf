@@ -340,8 +340,8 @@ export function App() {
               <span className="balance-end right">Rythme</span>
             </div>
             <p className="setting-help">
-              À gauche le clic du métronome (option « Métronome »), à droite le son du rythme. Au centre, les deux sont à
-              fond.
+              Tout à gauche, le clic du métronome seul (option « Métronome ») ; tout à droite, le son du rythme seul ; au
+              centre, 50 / 50.
               Le volume général se règle avec le téléphone.
             </p>
             <div className="setting-actions">
@@ -370,8 +370,8 @@ export function App() {
             <p className="setting-help">
               L'éclairage suit ce que vous entendez : il est déjà retardé de la latence de sortie annoncée par le navigateur,
               ici <span className="mono">{player.audioContext ? String(latencyMs).padStart(3, "\u2007") : "\u2007\u2007–"} ms</span>.
-              Le plus simple : « Tester », puis tapez sur chaque clic entendu. Sinon, à la main : si la lumière arrive
-              avant le son (casque Bluetooth), augmentez ; si elle arrive après, diminuez.
+              Le plus simple : « Tester » (taps sur chaque clic entendu, puis vérification à l'œil). Sinon, à la main : si
+              la lumière arrive avant le son (casque Bluetooth), augmentez ; si elle arrive après, diminuez.
             </p>
             <div className="setting-actions">
               <button
