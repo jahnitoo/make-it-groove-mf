@@ -1,0 +1,273 @@
+// Séquenceur à anticipation (lookahead) sur l'horloge Web Audio, adapté de Holy Pitch (src/audio/player.ts).
+// - Jamais de setTimeout pour jouer : le minuteur ne fait que planifier les sons à l'avance sur l'horloge audio.
+// - L'affichage suit en requestAnimationFrame l'heure audio, retardée de la latence de sortie
+//   (outputLatency + baseLatency) et du réglage manuel « Synchro image / son ».
+// - Changer de tempo ré-ancre l'horloge musicale sur le dernier événement planifié : ni trou ni saut.
+import { BEAT, MEASURE } from "../theory/model";
+import { playDetent, playSound, playTick, type SoundId } from "./sounds";
+
+const LOOKAHEAD_S = 0.12;
+const TIMER_MS = 25;
+const START_DELAY_S = 0.08;
+
+export interface GrooveSettings {
+  bpm: number;
+  sound: SoundId;
+  /** Accent sur le temps 1. */
+  accent: boolean;
+  /** Clic discret sur chaque temps, en plus du rythme. */
+  backingClick: boolean;
+  /** Une mesure de décompte avant de démarrer. */
+  countIn: boolean;
+  volume: number;
+  /** > 0 : l'affichage est retardé (son en retard, Bluetooth). < 0 : le son est retardé. */
+  avOffsetMs: number;
+}
+
+export interface GroovePattern {
+  /** Attaques (ticks 0 à 95). */
+  attacks: number[];
+  /** Positions où l'affichage doit changer (débuts de symboles), en plus des temps. */
+  marks: number[];
+}
+
+/** Position affichée : tick dans la mesure, ou décompte (tick négatif dans la mesure de décompte). */
+export interface Position {
+  /** Tick absolu depuis le début de la boucle (négatif pendant le décompte). */
+  abs: number;
+  /** Tick dans la mesure (0 à 95). */
+  tick: number;
+  countIn: boolean;
+}
+
+export interface LogEntry {
+  time: number;
+  tick: number;
+  kind: "hit" | "click" | "count" | "tempo";
+  bpm: number;
+}
+
+interface Point {
+  local: number;
+  hit: boolean;
+  click: boolean;
+}
+
+export class GroovePlayer {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private bus: GainNode | null = null;
+  private timer: number | null = null;
+  private raf = 0;
+  private pattern: GroovePattern = { attacks: [], marks: [] };
+  private anchorTime = 0;
+  private anchorTick = 0;
+  private nextTick = 0;
+  private lastTime = -1;
+  private lastTick = 0;
+  private pending: { time: number; pos: Position }[] = [];
+  private firstTick = 0;
+
+  running = false;
+  onPosition: (p: Position | null) => void = () => {};
+  /** Journal des sons planifiés (vérification par script). */
+  log: LogEntry[] | null = null;
+
+  constructor(private s: GrooveSettings) {}
+
+  /** À appeler DIRECTEMENT dans un gestionnaire de clic ou de toucher, avant tout await. */
+  ensureContext(): AudioContext {
+    if (!this.ctx) {
+      const Ctor =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctor({ latencyHint: "interactive" });
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.002;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.s.volume;
+      this.master.connect(comp).connect(ctx.destination);
+      this.ctx = ctx;
+    }
+    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    return this.ctx;
+  }
+
+  get audioContext(): AudioContext | null {
+    return this.ctx;
+  }
+
+  /** Latence de sortie estimée par le navigateur, en secondes (importante en Bluetooth). */
+  get outputLatency(): number {
+    const c = this.ctx as (AudioContext & { outputLatency?: number }) | null;
+    if (!c) return 0;
+    const out = Number.isFinite(c.outputLatency) ? (c.outputLatency as number) : 0;
+    const base = Number.isFinite(c.baseLatency) ? c.baseLatency : 0;
+    return Math.max(0, out) + Math.max(0, base);
+  }
+
+  private get uiShift(): number {
+    return this.outputLatency + Math.max(0, this.s.avOffsetMs) / 1000;
+  }
+
+  private get audioShift(): number {
+    return Math.max(0, -this.s.avOffsetMs) / 1000;
+  }
+
+  /** Secondes par tick. */
+  private get spt(): number {
+    return 60 / this.s.bpm / BEAT;
+  }
+
+  private tickToTime(tick: number): number {
+    return this.anchorTime + (tick - this.anchorTick) * this.spt;
+  }
+
+  private timeToTick(time: number): number {
+    return this.anchorTick + (time - this.anchorTime) / this.spt;
+  }
+
+  update(patch: Partial<GrooveSettings>): void {
+    if (patch.bpm !== undefined && patch.bpm !== this.s.bpm && this.ctx && this.running) {
+      // Ré-ancrage avec l'ancien tempo : sur le dernier son planifié s'il est encore à venir,
+      // sinon sur l'instant présent. La vitesse change sans trou ni saut.
+      const now = this.ctx.currentTime;
+      if (this.lastTime >= now) {
+        this.anchorTime = this.lastTime;
+        this.anchorTick = this.lastTick;
+      } else {
+        const t = Math.max(now, this.anchorTime);
+        this.anchorTick = this.timeToTick(t);
+        this.anchorTime = t;
+      }
+    }
+    const tempoChanged = patch.bpm !== undefined && patch.bpm !== this.s.bpm;
+    this.s = { ...this.s, ...patch };
+    if (tempoChanged && this.running) this.record(this.anchorTime, this.anchorTick, "tempo");
+    if (this.ctx) this.master.gain.setTargetAtTime(this.s.volume, this.ctx.currentTime, 0.02);
+  }
+
+  setPattern(p: GroovePattern): void {
+    this.pattern = p;
+  }
+
+  start(): void {
+    const ctx = this.ensureContext();
+    this.stopScheduling();
+    this.bus = ctx.createGain();
+    this.bus.connect(this.master);
+    this.firstTick = this.s.countIn ? -MEASURE : 0;
+    this.anchorTime = ctx.currentTime + START_DELAY_S;
+    this.anchorTick = this.firstTick;
+    this.nextTick = this.firstTick;
+    this.lastTime = -1;
+    this.pending = [];
+    if (this.log) this.log.length = 0;
+    this.running = true;
+    this.timer = window.setInterval(() => this.schedule(), TIMER_MS);
+    this.schedule();
+    this.raf = requestAnimationFrame(this.dispatch);
+  }
+
+  stop(): void {
+    this.stopScheduling();
+    this.running = false;
+    this.pending = [];
+    this.onPosition(null);
+  }
+
+  private stopScheduling(): void {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    cancelAnimationFrame(this.raf);
+    // Coupe aussi les sons déjà planifiés dans la fenêtre d'anticipation.
+    if (this.bus && this.ctx) {
+      const bus = this.bus;
+      bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
+      window.setTimeout(() => bus.disconnect(), 200);
+    }
+    this.bus = null;
+  }
+
+  private points(measure: number): Point[] {
+    if (measure < 0) return [0, 1, 2, 3].map((b) => ({ local: b * BEAT, hit: false, click: true }));
+    const map = new Map<number, Point>();
+    const get = (local: number) => {
+      let p = map.get(local);
+      if (!p) map.set(local, (p = { local, hit: false, click: false }));
+      return p;
+    };
+    for (const a of this.pattern.attacks) get(a).hit = true;
+    for (let b = 0; b < 4; b++) get(b * BEAT).click = this.s.backingClick;
+    for (const m of this.pattern.marks) get(m);
+    return [...map.values()].sort((a, b) => a.local - b.local);
+  }
+
+  private schedule = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || !this.running || !this.bus) return;
+    const horizon = ctx.currentTime + LOOKAHEAD_S;
+    for (let guard = 0; guard < 512; guard++) {
+      const m = Math.floor(this.nextTick / MEASURE);
+      const base = m * MEASURE;
+      const p = this.points(m).find((x) => base + x.local >= this.nextTick);
+      if (!p) {
+        this.nextTick = base + MEASURE;
+        continue;
+      }
+      const abs = base + p.local;
+      const t = this.tickToTime(abs);
+      if (t > horizon) break;
+      const at = t + this.audioShift;
+      const countIn = m < 0;
+      if (countIn) {
+        playTick(ctx, this.bus, at, 0.9, p.local === 0);
+        this.record(t, abs, "count");
+      } else {
+        if (p.hit) {
+          const accent = this.s.accent && p.local === 0;
+          playSound(ctx, this.bus, this.s.sound, at, accent ? 1 : 0.62, accent);
+          this.record(t, abs, "hit");
+        }
+        if (p.click) {
+          playTick(ctx, this.bus, at, 0.45, p.local === 0);
+          this.record(t, abs, "click");
+        }
+      }
+      this.pending.push({ time: t + this.uiShift, pos: { abs, tick: ((abs % MEASURE) + MEASURE) % MEASURE, countIn } });
+      this.lastTime = t;
+      this.lastTick = abs;
+      this.nextTick = abs + 1;
+    }
+  };
+
+  private record(time: number, tick: number, kind: LogEntry["kind"]): void {
+    if (!this.log) return;
+    this.log.push({ time, tick, kind, bpm: this.s.bpm });
+    if (this.log.length > 20000) this.log.splice(0, 10000);
+  }
+
+  /** Boucle d'affichage : délivre les positions dont l'heure (son entendu) est passée. */
+  private dispatch = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || !this.running) return;
+    const now = ctx.currentTime;
+    let last: Position | null = null;
+    while (this.pending.length && this.pending[0].time <= now) last = this.pending.shift()!.pos;
+    if (last) this.onPosition(last);
+    this.raf = requestAnimationFrame(this.dispatch);
+  };
+
+  /** Aperçu d'un son (carrousel). */
+  preview(sound: SoundId): void {
+    const ctx = this.ensureContext();
+    playSound(ctx, this.master, sound, ctx.currentTime + 0.02, 0.85, false);
+  }
+
+  /** Clic d'un cran de molette. */
+  detent(): void {
+    const ctx = this.ensureContext();
+    playDetent(ctx, this.master, ctx.currentTime + 0.005);
+  }
+}
