@@ -1,3 +1,45 @@
 # Make it groove MF
 
-Cadenas rythmique (en construction).
+Cadenas rythmique : une mesure à 4/4 représentée par 4 molettes, comme celles d'un cadenas à code. Chaque molette est un temps ; on la fait tourner pour choisir la figure rythmique de ce temps. L'app écrit la mesure sur une portée de percussion, montre **l'écriture recommandée** (et explique pourquoi), puis la joue en boucle au tempo et avec le son choisis.
+
+Petite sœur de [Holy Pitch!](https://github.com/jahnitoo/octavia) : même outillage, même thème, même déploiement.
+
+En ligne : https://jahnitoo.github.io/make-it-groove-mf/
+
+## Lancer
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # théorie (dont les 45 994 combinaisons) et tap tempo
+npm run build    # dist/index.html, un seul fichier autonome
+```
+
+Vérifications dans Chromium headless (Playwright installé à part) :
+
+```bash
+npm run test:audio                     # sons rendus hors ligne, journal du séquenceur
+npx vite preview --port 4173 &         # après npm run build
+npm run test:ui                        # mise en page, gestes tactiles, lecture, cas de test
+```
+
+Ne pas ouvrir le HTML en `file://` : l'app doit être servie (GitHub Pages en production, via `.github/workflows/pages.yml`, qui lance `npm test` avant le build).
+
+## Structure
+
+```
+src/
+  theory/         moteur d'écriture (fonctions pures, sans interface)
+    model.ts        1 temps = 24 ticks, les 18 faces des molettes
+    combination.ts  validité, verrouillage des figures longues, écriture littérale, normalisation
+    engrave.ts      écriture recommandée, ligatures, explications, « même rendu au métronome »
+  audio/
+    sounds.ts       7 sons synthétisés en Web Audio (aucun fichier audio)
+    groove.ts       séquenceur à anticipation, décompte, accent, métronome de fond
+  notation/vex.ts   dessin VexFlow 4.2.5 (portée à une ligne, couleurs claires)
+  components/       Wheel (molette 3D), Staff, Tempo, SoundCarousel, SafeSlider, Icons
+  lib/              prefs (localStorage « makeitgroove. »), tapTempo, wakeLock
+tests/
+  theory.test.ts, tapTempo.test.ts   vitest
+  browser/audio.mjs, browser/ui.mjs  Playwright
+```

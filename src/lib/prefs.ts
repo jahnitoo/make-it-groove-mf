@@ -1,0 +1,72 @@
+// Préférences persistées dans localStorage (modèle : src/lib/prefs.ts de Holy Pitch).
+import type { SoundId } from "../audio/sounds";
+import { SOUNDS } from "../audio/sounds";
+import { DEFAULT_COMBO, isValidCombo, type Combo } from "../theory/combination";
+
+export interface Prefs {
+  bpm: number;
+  sound: SoundId;
+  combo: Combo;
+  accent: boolean;
+  backingClick: boolean;
+  countIn: boolean;
+  /** Petit « clic » à chaque cran de molette. */
+  detentClicks: boolean;
+  volume: number;
+  /** Synchro image / son en ms. > 0 : l'affichage est retardé (son en retard, Bluetooth). < 0 : le son est retardé. */
+  avOffsetMs: number;
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  bpm: 90,
+  sound: "caisse",
+  combo: DEFAULT_COMBO,
+  accent: true,
+  backingClick: false,
+  countIn: true,
+  detentClicks: true,
+  volume: 0.8,
+  avOffsetMs: 0,
+};
+
+export const PREFS_KEY = "makeitgroove.prefs.v1";
+
+export const BPM_MIN = 30;
+export const BPM_MAX = 240;
+export const AV_MIN = -200;
+export const AV_MAX = 400;
+
+const clamp = (v: unknown, lo: number, hi: number, dflt: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt;
+
+/** Relit les préférences ; toute valeur abîmée est remplacée par sa valeur par défaut. */
+export function loadPrefs(): Prefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    const p = JSON.parse(raw) as Partial<Prefs>;
+    const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+    return {
+      bpm: Math.round(clamp(p.bpm, BPM_MIN, BPM_MAX, DEFAULT_PREFS.bpm)),
+      sound: SOUNDS.some((s) => s.id === p.sound) ? (p.sound as SoundId) : DEFAULT_PREFS.sound,
+      combo: isValidCombo(p.combo) ? p.combo : DEFAULT_PREFS.combo,
+      accent: bool(p.accent, DEFAULT_PREFS.accent),
+      backingClick: bool(p.backingClick, DEFAULT_PREFS.backingClick),
+      countIn: bool(p.countIn, DEFAULT_PREFS.countIn),
+      detentClicks: bool(p.detentClicks, DEFAULT_PREFS.detentClicks),
+      volume: clamp(p.volume, 0, 1, DEFAULT_PREFS.volume),
+      avOffsetMs: Math.round(clamp(p.avOffsetMs, AV_MIN, AV_MAX, DEFAULT_PREFS.avOffsetMs)),
+    };
+  } catch {
+    /* stockage indisponible ou illisible */
+  }
+  return DEFAULT_PREFS;
+}
+
+export function savePrefs(p: Prefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    /* stockage indisponible */
+  }
+}

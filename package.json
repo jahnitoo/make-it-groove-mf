@@ -1,7 +1,7 @@
 {
   "name": "make-it-groove-mf",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Make it groove MF : cadenas rythmique (4 molettes, écriture recommandée, lecture en boucle)",
   "scripts": {
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:audio": "node tests/browser/audio.mjs"
+    "test:audio": "node tests/browser/audio.mjs",
+    "test:ui": "node tests/browser/ui.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

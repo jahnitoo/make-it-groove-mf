@@ -1,0 +1,49 @@
+# Make it groove MF : notes pour Claude
+
+Interface 100 % en français, au vouvoiement. Le nom « Make it groove MF » s'écrit tel quel.
+Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'en dépend pas.
+
+## Choix techniques
+- Vite 5 + React 18 + TypeScript, vite-plugin-singlefile (un seul dist/index.html), base « ./ ».
+  Version, date de build (heure de Paris) et commit injectés par `define` dans vite.config.ts.
+- Théorie dans src/theory/, fonctions pures testées avant toute interface. 1 temps = 24 ticks.
+  Deux niveaux : « écriture recommandée » (durées strictement identiques) et « même rendu au
+  métronome » (seules les attaques comptent), toujours distingués dans l'interface.
+- Règles de 4/4 : pause pour une mesure muette ; demi-pause sur 1-2 ou 3-4, jamais 2-3 ;
+  blanche / blanche pointée (temps 1) / ronde ; syncope noire-blanche-noire acceptée sur le
+  temps 2 ; sinon liaison au milieu de la mesure ; triolets jamais fusionnés au binaire ;
+  ligature de 4 croches possible sur 1-2 ou 3-4.
+- Exception assumée à « jamais plus de symboles » : une blanche pointée choisie sur la molette 2
+  devient noire liée à blanche (2 symboles au lieu d'1), pour ne pas masquer le milieu de la mesure.
+- Une molette libérée (fin d'une figure longue) ou un « Tenu » devenu impossible repasse sur
+  « Noire », avec un message.
+- VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~760 ko (~220 ko gzip),
+  surtout la police Bravura de VexFlow.
+- Molettes : 18 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
+  impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
+
+## Leçons de Holy Pitch et Tune That Drum (à respecter)
+- Séquenceur à anticipation sur l'horloge AudioContext ; jamais de setTimeout pour jouer une
+  note. L'affichage suit en requestAnimationFrame `audioContext.currentTime`.
+- Changement de tempo : ré-ancrer l'horloge musicale (sur le dernier son planifié s'il est à
+  venir, sinon sur l'instant présent) : ni trou ni saut. Le journal `player.log` (URL `?test`)
+  sert à le vérifier.
+- Créer l'AudioContext DIRECTEMENT dans le gestionnaire du clic, avant tout await, et resume().
+- Image / son : l'affichage est retardé de outputLatency + baseLatency + réglage avOffsetMs.
+- Jamais de livraison en fichier HTML à télécharger (file:// mal géré par Chrome et Opera).
+- Curseurs : SafeSlider (intention horizontale). Pour les tambours verticaux, l'intention ne
+  marche pas : on bloque le tambour seulement et on laisse des marges pour défiler.
+- Rien ne bouge au changement d'état : largeurs fixes, chiffres tabulaires, hauteurs réservées,
+  boutons grisés plutôt que masqués.
+- github.io peut ne pas être joignable depuis la session : valider le déploiement par le run
+  GitHub Actions (build ET deploy).
+- Une version semver par livraison ; commits en français (ce qui change, comment c'est testé).
+
+## Pistes non décidées (ne pas coder sans accord)
+- Autres mesures (3/4, 6/8) ou plusieurs mesures enchaînées.
+- Faire jouer à l'écoute la forme « même rendu au métronome », ou un son tenu (pour entendre la
+  différence avec les silences).
+- Mode exercice : l'app joue un rythme, on retrouve la combinaison.
+- Partage d'une combinaison par lien.
+- Réduire le poids du bundle (police VexFlow) ou dessiner les faces sans VexFlow.
+- Calibrage guidé de la synchro image / son (comme le test de latence de Holy Pitch).
