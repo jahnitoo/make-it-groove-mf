@@ -1,7 +1,7 @@
 // Écriture recommandée : réécrit un rythme selon les règles d'écriture du 4/4.
 // Fonctions pures, aucune dépendance à l'interface.
 import { literalSyms, normalize, type Combo } from "./combination";
-import { BEAT, BEATS, MEASURE, beatNumber, symName, type RhythmEvent, type Sym } from "./model";
+import { BEAT, BEATS, MEASURE, beatNumber, isTriplet, symName, type RhythmEvent, type Sym } from "./model";
 
 /** Découpe une durée partielle (à l'intérieur d'un temps). Les silences sont découpés en morceaux binaires alignés. */
 function splitPartial(start: number, dur: number, allowDotted: boolean): { start: number; dur: number }[] {
@@ -100,7 +100,9 @@ export function beamGroups(syms: Sym[], mergeHalves: boolean): number[][] {
   syms.forEach((s, i) => {
     const beat = Math.floor(s.start / BEAT);
     const inBeat = s.start + s.dur <= (beat + 1) * BEAT;
-    const beamable = !s.rest && s.dur < BEAT && inBeat;
+    // Valeur écrite : une noire de triolet (16 ticks) est une noire, elle ne se ligature pas.
+    const written = isTriplet(s.dur) ? (s.dur * 3) / 2 : s.dur;
+    const beamable = !s.rest && written < BEAT && inBeat;
     if (!beamable || beat !== curBeat) flush();
     if (beamable) {
       curBeat = beat;

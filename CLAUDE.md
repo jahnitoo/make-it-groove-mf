@@ -13,13 +13,16 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   blanche / blanche pointée (temps 1) / ronde ; syncope noire-blanche-noire acceptée sur le
   temps 2 ; sinon liaison au milieu de la mesure ; triolets jamais fusionnés au binaire ;
   ligature de 4 croches possible sur 1-2 ou 3-4.
+- Croches swing : « Swing : noire + croche (triolet) » et « Triolet sans la note du milieu »
+  (croche, demi-soupir de triolet, croche). La seconde n'est pas réécrite (durées différentes),
+  mais elle a le même rendu au métronome que la première.
 - Exception assumée à « jamais plus de symboles » : une blanche pointée choisie sur la molette 2
   devient noire liée à blanche (2 symboles au lieu d'1), pour ne pas masquer le milieu de la mesure.
 - Une molette libérée (fin d'une figure longue) ou un « Tenu » devenu impossible repasse sur
   « Noire », avec un message.
 - VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~760 ko (~220 ko gzip),
   surtout la police Bravura de VexFlow.
-- Molettes : 18 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
+- Molettes : 20 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
   impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
 
 ## Leçons de Holy Pitch et Tune That Drum (à respecter)

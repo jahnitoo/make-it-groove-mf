@@ -134,6 +134,25 @@ group("cas nommés", () => {
     expect(rec(["c-ds", "soupir", "noire", "noire"])).toBe("n12 r12 r24 n24 n24");
   });
 
+  it("swing (noire + croche en triolet) : inchangé, sans ligature, crochet de triolet", () => {
+    const a = analyze(["swing", "swing", "swing", "swing"]);
+    expect(fmt(a.recommended)).toBe("n16 n8 n16 n8 n16 n8 n16 n8");
+    expect(a.explanations).toEqual([]);
+    expect(a.recommendedBeams).toEqual([]);
+    expect(a.metronome).toBeNull();
+  });
+
+  it("triolet sans la note du milieu : inchangé, mais même rendu que le swing au métronome", () => {
+    const a = analyze(["triolet-trou", "noire", "noire", "noire"]);
+    expect(fmt(a.recommended)).toBe("n8 r8 n8 n24 n24 n24");
+    expect(a.explanations).toEqual([]);
+    expect(a.metronome?.text).toBe("noire de triolet – croche de triolet – noire – noire – noire");
+  });
+
+  it("swing tenu : la croche de triolet reste liée, jamais fusionnée au binaire", () => {
+    expect(rec(["swing", "tenu", "noire", "noire"])).toBe("n16 n8~ n24 n24 n24");
+  });
+
   it("déjà la plus simple : aucune explication", () => {
     const a = analyze(["noire", "2c", "noire", "4d"]);
     expect(a.explanations).toEqual([]);
@@ -220,7 +239,7 @@ group("parcours exhaustif de toutes les combinaisons", () => {
       check(recd.length <= lit.length + (dottedOn2 ? 1 : 0), "pas plus de symboles", ctx);
       // Aucune demi-pause sur les temps 2-3, aucun silence pointé.
       check(!recd.some((s) => s.rest && s.dur === 48 && s.start === 24), "demi-pause sur 2-3", ctx);
-      check(!recd.some((s) => s.rest && ![96, 48, 24, 12, 6, 3].includes(s.dur)), "silence pointé", ctx);
+      check(!recd.some((s) => s.rest && ![96, 48, 24, 12, 8, 6, 3].includes(s.dur)), "silence pointé", ctx);
       // Aucune liaison orpheline : une liaison part d'une note vers une note qui la suit directement.
       for (const syms of [lit, recd]) {
         syms.forEach((s, i) => {

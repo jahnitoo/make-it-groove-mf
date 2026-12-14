@@ -25,6 +25,8 @@ export type FaceId =
   | "cp-d"
   | "d-cp"
   | "triolet"
+  | "swing"
+  | "triolet-trou"
   | "8t"
   | "tenu"
   | "blanche"
@@ -61,6 +63,9 @@ export const FACES: Face[] = [
   { id: "cp-d", name: "Croche pointée + double", kind: "beat", span: 1, pieces: [n(18), n(6)] },
   { id: "d-cp", name: "Double + croche pointée", kind: "beat", span: 1, pieces: [n(6), n(18)] },
   { id: "triolet", name: "Triolet de croches", kind: "beat", span: 1, pieces: [n(8), n(8), n(8)] },
+  // Croches swing : le triolet sans la note du milieu, tenu (noire + croche) ou remplacé par un silence.
+  { id: "swing", name: "Swing : noire + croche (triolet)", kind: "beat", span: 1, pieces: [n(16), n(8)] },
+  { id: "triolet-trou", name: "Triolet sans la note du milieu", kind: "beat", span: 1, pieces: [n(8), r(8), n(8)] },
   { id: "8t", name: "8 triples croches", kind: "beat", span: 1, pieces: Array.from({ length: 8 }, () => n(3)) },
   { id: "tenu", name: "Tenu", kind: "tenu", span: 1, pieces: [] },
   { id: "blanche", name: "Blanche", kind: "long", span: 2, pieces: [] },
@@ -99,6 +104,7 @@ export function symName(s: Sym): string {
     if (s.dur === 24) return "soupir";
     if (s.dur === 12) return "demi-soupir";
     if (s.dur === 6) return "quart de soupir";
+    if (s.dur === 8) return "demi-soupir de triolet";
     return "silence";
   }
   switch (s.dur) {
@@ -114,6 +120,8 @@ export function symName(s: Sym): string {
       return "croche pointée";
     case 12:
       return "croche";
+    case 16:
+      return "noire de triolet";
     case 8:
       return "croche de triolet";
     case 6:

@@ -94,10 +94,13 @@ export function drawSyms(host: HTMLElement, syms: Sym[], o: DrawOptions): Drawn 
   for (let b = 0; b < 4; b++) {
     const idx = syms.map((s, i) => [s, i] as const).filter(([s]) => isTriplet(s.dur) && Math.floor(s.start / BEAT) === b);
     if (idx.length >= 2) {
+      // Crochet visible quand le triolet n'est pas entièrement sous une ligature (swing, silence au milieu).
+      const ids = idx.map(([, i]) => i);
+      const beamed = o.beams.some((g) => ids.every((i) => g.includes(i)));
       tuplets.push(
         new Tuplet(
-          idx.map(([, i]) => notes[i]),
-          { num_notes: 3, notes_occupied: 2, bracketed: false, ratioed: false } as never,
+          ids.map((i) => notes[i]),
+          { num_notes: 3, notes_occupied: 2, bracketed: !beamed, ratioed: false } as never,
         ),
       );
     }
