@@ -13,7 +13,7 @@ export interface Prefs {
   /** Petit « clic » à chaque cran de molette. */
   detentClicks: boolean;
   volume: number;
-  /** Synchro image / son en ms. > 0 : l'affichage est retardé (son en retard, Bluetooth). < 0 : le son est retardé. */
+  /** Synchro image / son : correction en ms ajoutée à la latence annoncée par le navigateur (voir GrooveSettings). */
   avOffsetMs: number;
 }
 
@@ -34,7 +34,7 @@ export const PREFS_KEY = "makeitgroove.prefs.v1";
 export const BPM_MIN = 30;
 export const BPM_MAX = 240;
 export const AV_MIN = -200;
-export const AV_MAX = 400;
+export const AV_MAX = 600;
 
 const clamp = (v: unknown, lo: number, hi: number, dflt: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt;

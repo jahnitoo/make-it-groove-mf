@@ -5,6 +5,7 @@ import { Logo, IconChain, IconClick, IconPause, IconPlay, IconShuffle } from "./
 import { SafeSlider } from "./components/SafeSlider";
 import { SoundCarousel } from "./components/SoundCarousel";
 import { Staff } from "./components/Staff";
+import { SyncTest } from "./components/SyncTest";
 import { Tempo } from "./components/Tempo";
 import { Wheel, type WheelHandle } from "./components/Wheel";
 import { AV_MAX, AV_MIN, loadPrefs, savePrefs, type Prefs } from "./lib/prefs";
@@ -46,6 +47,7 @@ export function App() {
   const [pos, setPos] = useState<Position | null>(null);
   const [message, setMessage] = useState<string>(HINT);
   const [spin, setSpin] = useState(0);
+  const [syncTest, setSyncTest] = useState(false);
   const reducedMotion = useReducedMotion();
   const faceHeight = useFaceHeight();
   const wheels = useRef<(WheelHandle | null)[]>([]);
@@ -362,11 +364,25 @@ export function App() {
             <p className="setting-help">
               L'éclairage suit ce que vous entendez : il est déjà retardé de la latence de sortie annoncée par le navigateur,
               ici <span className="mono">{player.audioContext ? String(latencyMs).padStart(3, "\u2007") : "\u2007\u2007–"} ms</span>.
-              Si la lumière arrive encore avant le son (casque Bluetooth), augmentez ; si elle arrive après, diminuez.
+              Le plus simple : « Tester », puis tapez sur chaque clic entendu. Sinon, à la main : si la lumière arrive
+              avant le son (casque Bluetooth), augmentez ; si elle arrive après, diminuez.
             </p>
-            <button type="button" className="pill" disabled={prefs.avOffsetMs === 0} onClick={() => set("avOffsetMs", 0)}>
-              Remettre à 0
-            </button>
+            <div className="setting-actions">
+              <button
+                type="button"
+                className="pill toggle on"
+                onClick={() => {
+                  player.stop();
+                  setPlaying(false);
+                  setSyncTest(true);
+                }}
+              >
+                Tester
+              </button>
+              <button type="button" className="pill" disabled={prefs.avOffsetMs === 0} onClick={() => set("avOffsetMs", 0)}>
+                Remettre à 0
+              </button>
+            </div>
           </div>
           <div className="setting">
             <div className="setting-title">Clic des crans</div>
@@ -382,6 +398,8 @@ export function App() {
           </div>
         </aside>
       </main>
+
+      {syncTest && <SyncTest player={player} onApply={(ms) => set("avOffsetMs", ms)} onClose={() => setSyncTest(false)} />}
     </div>
   );
 }

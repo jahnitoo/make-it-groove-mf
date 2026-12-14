@@ -32,7 +32,11 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   venir, sinon sur l'instant présent) : ni trou ni saut. Le journal `player.log` (URL `?test`)
   sert à le vérifier.
 - Créer l'AudioContext DIRECTEMENT dans le gestionnaire du clic, avant tout await, et resume().
-- Image / son : l'affichage est retardé de outputLatency + baseLatency + réglage avOffsetMs.
+- Image / son : retard total = outputLatency + baseLatency + réglage avOffsetMs. Positif : l'image
+  attend le son ; négatif : c'est le son qu'on retarde. Le bouton « Tester » mesure le retard par taps
+  (médiane tap − clic, après 4 taps d'échauffement, fiable à ±25 ms sur 8 taps, comme Holy Pitch) et
+  applique : retard mesuré − latence annoncée par le navigateur. Pas de repère visuel du clic pendant
+  le test : on tape sur ce qu'on entend.
 - Jamais de livraison en fichier HTML à télécharger (file:// mal géré par Chrome et Opera).
 - Curseurs : SafeSlider (intention horizontale). Pour les tambours verticaux, l'intention ne
   marche pas : on bloque le tambour seulement et on laisse des marges pour défiler.
@@ -49,4 +53,3 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
 - Mode exercice : l'app joue un rythme, on retrouve la combinaison.
 - Partage d'une combinaison par lien.
 - Réduire le poids du bundle (police VexFlow) ou dessiner les faces sans VexFlow.
-- Calibrage guidé de la synchro image / son (comme le test de latence de Holy Pitch).

@@ -1,7 +1,7 @@
 // Séquenceur à anticipation (lookahead) sur l'horloge Web Audio, adapté de Holy Pitch (src/audio/player.ts).
 // - Jamais de setTimeout pour jouer : le minuteur ne fait que planifier les sons à l'avance sur l'horloge audio.
 // - L'affichage suit en requestAnimationFrame l'heure audio, retardée de la latence de sortie
-//   (outputLatency + baseLatency) et du réglage manuel « Synchro image / son ».
+//   (outputLatency + baseLatency) et du réglage manuel « Synchro image / son » (mesurable par taps).
 // - Changer de tempo ré-ancre l'horloge musicale sur le dernier événement planifié : ni trou ni saut.
 import { BEAT, MEASURE } from "../theory/model";
 import { playDetent, playSound, playTick, type SoundId } from "./sounds";
@@ -20,7 +20,10 @@ export interface GrooveSettings {
   /** Une mesure de décompte avant de démarrer. */
   countIn: boolean;
   volume: number;
-  /** > 0 : l'affichage est retardé (son en retard, Bluetooth). < 0 : le son est retardé. */
+  /**
+   * Correction ajoutée à la latence annoncée par le navigateur, en ms. > 0 : l'image attend davantage
+   * (son en retard, Bluetooth). < 0 : moins ; si le total devient négatif, c'est le son qu'on retarde.
+   */
   avOffsetMs: number;
 }
 
@@ -107,12 +110,20 @@ export class GroovePlayer {
     return Math.max(0, out) + Math.max(0, base);
   }
 
+  /**
+   * Retard total de l'image sur l'horloge audio : latence annoncée + réglage manuel.
+   * Positif : l'affichage attend le son. Négatif : c'est le son qu'on retarde.
+   */
+  private get totalShift(): number {
+    return this.outputLatency + this.s.avOffsetMs / 1000;
+  }
+
   private get uiShift(): number {
-    return this.outputLatency + Math.max(0, this.s.avOffsetMs) / 1000;
+    return Math.max(0, this.totalShift);
   }
 
   private get audioShift(): number {
-    return Math.max(0, -this.s.avOffsetMs) / 1000;
+    return Math.max(0, -this.totalShift);
   }
 
   /** Secondes par tick. */
@@ -258,6 +269,49 @@ export class GroovePlayer {
     if (last) this.onPosition(last);
     this.raf = requestAnimationFrame(this.dispatch);
   };
+
+  // ---------- Test de synchro image / son (taps sur un métronome) ----------
+  private calibTimer: number | null = null;
+
+  /**
+   * Joue un clic à `bpm` sur l'horloge audio et renvoie, pour chaque clic, son heure en performance.now()
+   * (l'heure où le moteur audio le traite, la même référence que l'affichage pendant la lecture).
+   * À appeler dans un gestionnaire de clic (crée le contexte audio).
+   */
+  startCalibration(bpm: number, onClick: (perfTime: number) => void): void {
+    this.stop();
+    this.stopCalibration();
+    const ctx = this.ensureContext();
+    const bus = ctx.createGain();
+    bus.connect(this.master);
+    const interval = 60 / bpm;
+    let next = ctx.currentTime + 0.4;
+    let n = 0;
+    const schedule = () => {
+      while (next < ctx.currentTime + LOOKAHEAD_S) {
+        playSound(ctx, bus, "bip", next, n % 4 === 0 ? 0.95 : 0.7, n % 4 === 0);
+        onClick(performance.now() + (next - ctx.currentTime) * 1000);
+        next += interval;
+        n++;
+      }
+    };
+    this.calibTimer = window.setInterval(schedule, TIMER_MS);
+    schedule();
+    this.calibBus = bus;
+  }
+
+  private calibBus: GainNode | null = null;
+
+  stopCalibration(): void {
+    if (this.calibTimer !== null) clearInterval(this.calibTimer);
+    this.calibTimer = null;
+    if (this.calibBus && this.ctx) {
+      const bus = this.calibBus;
+      bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.004);
+      window.setTimeout(() => bus.disconnect(), 200);
+    }
+    this.calibBus = null;
+  }
 
   /** Aperçu d'un son (carrousel). */
   preview(sound: SoundId): void {

@@ -321,6 +321,41 @@ for (const [w, h] of [
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- Test de synchro image / son par taps
+{
+  const { ctx, page, errors } = await open({ viewport: { width: 412, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await page.getByRole("button", { name: "Tester", exact: true }).click();
+  await shot(page, "synchro-intro");
+  // Taps simulés 120 ms après chaque clic (heure du moteur audio), comme un son qui arrive en retard.
+  const DELAY = 120;
+  await page.evaluate((delay) => {
+    const p = window.__mig.player;
+    const orig = p.startCalibration.bind(p);
+    p.startCalibration = (bpm, cb) =>
+      orig(bpm, (t) => {
+        cb(t);
+        setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " " })), Math.max(0, t + delay - performance.now()));
+      });
+  }, DELAY);
+  await page.getByRole("button", { name: "Démarrer" }).click();
+  await page.waitForTimeout(2500);
+  await shot(page, "synchro-taps");
+  await page.waitForSelector(".test-big", { timeout: 20000 });
+  await shot(page, "synchro-resultat");
+  const measured = Number((await page.textContent(".test-big")).replace(/[^0-9-]/g, ""));
+  const auto = await page.evaluate(() => Math.round(window.__mig.player.outputLatency * 1000));
+  ok(Math.abs(measured - DELAY) <= 15, `retard mesuré par taps : ${measured} ms pour ${DELAY} ms simulés`);
+  const applyLabel = await page.getByRole("button", { name: /^Appliquer/ }).textContent();
+  await page.getByRole("button", { name: /^Appliquer/ }).click();
+  await page.waitForTimeout(200);
+  const av = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).avOffsetMs);
+  ok(Math.abs(av - (measured - auto)) <= 3 && applyLabel.includes(String(av)), `réglage appliqué : ${av} ms (= mesuré ${measured} − latence annoncée ${auto}, arrondi à 5)`);
+  ok((await page.locator(".test-screen").count()) === 0, "l'écran de test se ferme après « Appliquer »");
+  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
+  ok(m.sw <= m.iw && errors.length === 0, `synchro : pas de défilement horizontal, aucune erreur ${errors.join(" | ")}`);
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- prefers-reduced-motion
 {
   const { ctx, page } = await open({ viewport: { width: 412, height: 780 }, reducedMotion: "reduce" });

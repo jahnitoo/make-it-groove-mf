@@ -38,7 +38,7 @@ src/
     groove.ts       séquenceur à anticipation, décompte, accent, métronome de fond
   notation/vex.ts   dessin VexFlow 4.2.5 (portée à une ligne, couleurs claires)
   components/       Wheel (molette 3D), Staff, Tempo, SoundCarousel, SafeSlider, Icons
-  lib/              prefs (localStorage « makeitgroove. »), tapTempo, wakeLock
+  lib/              prefs (localStorage « makeitgroove. »), tapTempo, tapSync (test de synchro), wakeLock
 tests/
   theory.test.ts, tapTempo.test.ts   vitest
   browser/audio.mjs, browser/ui.mjs  Playwright
