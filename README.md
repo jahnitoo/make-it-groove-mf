@@ -11,7 +11,7 @@ En ligne : https://jahnitoo.github.io/make-it-groove-mf/
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # théorie (dont les 120 374 combinaisons) et tap tempo
+npm test         # théorie (dont les 120 373 combinaisons) et tap tempo
 npm run build    # dist/index.html, un seul fichier autonome
 ```
 
@@ -30,7 +30,7 @@ Ne pas ouvrir le HTML en `file://` : l'app doit être servie (GitHub Pages en pr
 ```
 src/
   theory/         moteur d'écriture (fonctions pures, sans interface)
-    model.ts        1 temps = 24 ticks, les 22 faces des molettes
+    model.ts        1 temps = 24 ticks, les 21 faces des molettes
     combination.ts  validité, verrouillage des figures longues, écriture littérale, normalisation
     engrave.ts      écriture recommandée, ligatures, explications, « même rendu au métronome »
   audio/

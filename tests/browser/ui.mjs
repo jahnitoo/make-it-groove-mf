@@ -165,8 +165,27 @@ for (const [w, h] of [
   if (JSON.stringify(r0) !== JSON.stringify(r4)) console.log(r0, r4);
   for (const label of ["Décompte", "Accent temps 1", "Métronome"]) await page.getByRole("button", { name: label, exact: true }).click();
 
-  // -------- Header sans bouton, équilibre clic / rythme.
-  ok((await page.locator("header button").count()) === 0, "le header n'a plus de bouton (haut-parleur retiré)");
+  // -------- « Clic seul » dans le header, équilibre clic / rythme.
+  const rc = await rects(page, BLOCKS);
+  const clickOnly = page.locator("header").getByRole("button", { name: /Clic seul/ });
+  ok((await page.locator("header button").count()) === 1, "le header n'a qu'un bouton : « Clic seul »");
+  await clickOnly.click();
+  await page.waitForTimeout(150);
+  const co = await page.evaluate(() => ({
+    pressed: document.querySelector("header button").getAttribute("aria-pressed"),
+    grey: document.querySelector(".lock-well").classList.contains("muted"),
+    metro: document.querySelector(".transport-pills button:last-child").disabled,
+    muted: window.__mig.player.s.rhythmMuted,
+  }));
+  ok(
+    co.pressed === "true" && co.grey && co.metro && co.muted === true,
+    `« Clic seul » : figures coupées, molettes grisées, « Métronome » forcé (${JSON.stringify(co)})`,
+  );
+  ok(JSON.stringify(rc) === JSON.stringify(await rects(page, BLOCKS)), "« Clic seul » ne déplace aucun bloc");
+  await shot(page, "clic-seul");
+  await clickOnly.click();
+  await page.waitForTimeout(100);
+  ok((await page.locator(".lock-well.muted").count()) === 0, "« Clic seul » désactivé : molettes de nouveau en couleur");
   const rb = await rects(page, BLOCKS);
   const fader = page.getByRole("slider", { name: /Équilibre entre le clic/ });
   await fader.focus();
@@ -212,31 +231,39 @@ for (const [w, h] of [
   ok(combo[2] !== "soupir", `glisser à la souris : la molette 3 tourne de plusieurs crans (${combo[2]})`);
 
   // -------- Figures longues et verrouillage.
-  await setCombo(page, ["noire", "noire", "noire", "noire"]);
+  await setCombo(page, ["noire", "2c", "cp-d", "sextolet"]);
   await page.waitForTimeout(200);
   await page.locator(".drum-window").nth(0).focus();
-  for (let i = 0; i < 1; i++) await page.keyboard.press("ArrowUp"); // noire → ronde (face précédente)
+  await page.keyboard.press("ArrowUp"); // noire → blanche pointée (face précédente, plus de ronde)
   await page.waitForTimeout(250);
   combo = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).combo);
-  ok(combo.join() === "ronde,tenu,tenu,tenu", `ronde sur la molette 1 : les suivantes passent sur « Tenu » (${combo.join(", ")})`);
+  ok(
+    combo.join() === "blanche-pointee,tenu,tenu,sextolet",
+    `blanche pointée sur la molette 1 : les 2 suivantes sur « Tenu », la 4 intacte (${combo.join(", ")})`,
+  );
   const locked = await page.locator(".wheel.locked").count();
-  ok(locked === 3, `3 molettes verrouillées avec l'icône de chaîne (${await page.locator(".drum-chain").count()} icônes)`);
+  ok(locked === 2, `2 molettes verrouillées avec l'icône de chaîne (${await page.locator(".drum-chain").count()} icônes)`);
   await page.locator(".drum-window").nth(2).click({ force: true });
   const msg = await page.textContent(".lock-msg");
   ok(/verrouillée/.test(msg) && /molette 1/.test(msg), `toucher une molette verrouillée explique pourquoi : « ${msg} »`);
-  await shot(page, "desktop-ronde");
+  await shot(page, "desktop-blanche-pointee");
+  await page.locator(".drum-window").nth(0).focus();
+  await page.keyboard.press("ArrowDown"); // retour sur « Noire »
+  await page.waitForTimeout(250);
+  combo = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).combo);
+  ok(combo.join() === "noire,2c,cp-d,sextolet", `molette 1 repassée sur « Noire » : les temps 2 et 3 retrouvent leurs figures (${combo.join(", ")})`);
   // Faces impossibles grisées : sur la molette 4, pas de blanche.
   const off = await page.evaluate(() => {
     const w = document.querySelectorAll(".wheel")[3];
     return [...w.querySelectorAll(".face.off .face-name")].map((n) => n.textContent);
   });
-  ok(off.includes("Blanche") && off.includes("Ronde"), `molette 4 : blanche et ronde indisponibles (${off.join(", ")})`);
+  ok(off.includes("Blanche") && off.includes("Blanche pointée") && !off.includes("Ronde"), `molette 4 : blanche et blanche pointée indisponibles (${off.join(", ")})`);
 
   // -------- Brouiller.
   await page.getByRole("button", { name: "Brouiller" }).click();
   await page.waitForTimeout(1500);
   combo = await page.evaluate(() => JSON.parse(localStorage.getItem("makeitgroove.prefs.v1")).combo);
-  ok(combo.join() !== "ronde,tenu,tenu,tenu", `Brouiller tire une nouvelle combinaison (${combo.join(", ")})`);
+  ok(combo.join() !== "noire,2c,cp-d,sextolet", `Brouiller tire une nouvelle combinaison (${combo.join(", ")})`);
 
   // -------- Carrousel de sons.
   const name0 = await page.textContent(".carousel-item.on");

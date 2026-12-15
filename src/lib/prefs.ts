@@ -57,6 +57,8 @@ export function loadPrefs(): Prefs {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
     const p = JSON.parse(raw) as Partial<Prefs>;
+    // v1.6.0 : plus de face « Ronde » ; une ronde enregistrée devient blanche + tenu + tenu (même rythme).
+    if (Array.isArray(p.combo) && (p.combo as string[])[0] === "ronde") p.combo = ["blanche", "tenu", "tenu", "tenu"];
     if (p.soundSet !== 2 && p.sound && TO_REAL[p.sound]) p.sound = TO_REAL[p.sound];
     const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
     return {

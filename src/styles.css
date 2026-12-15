@@ -960,3 +960,39 @@ button:disabled {
   text-align: center;
   white-space: pre;
 }
+
+/* « Clic seul » (header) : les figures sont coupées, les molettes grisées montrent ce qui se tait.
+   Elles restent réglables. */
+.pill.click-only {
+  flex: none;
+  gap: 8px;
+}
+.lock-well {
+  transition: opacity 0.2s, filter 0.2s;
+}
+.lock-well.muted {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+/* Petits écrans (375 px) : le nom reste sur une ligne à côté de « Clic seul », et la ligne du tempo
+   (« Tap » compris) tient dans le bloc. */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .pill.click-only {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .tempo-row {
+    gap: 6px;
+  }
+  .tap-btn {
+    width: 76px;
+  }
+}

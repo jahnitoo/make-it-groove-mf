@@ -82,6 +82,27 @@ const seq = await page.evaluate(async () => {
   return { t60, all, changeAt, state: ctx.state };
 });
 ok(seq.state === "running", `AudioContext en marche (${seq.state})`);
+
+// « Clic seul » : métronome de fond éteint dans les réglages, figures coupées → seulement les clics des temps.
+const solo = await page.evaluate(async () => {
+  const { GroovePlayer } = window.__audio;
+  const p = new GroovePlayer({ bpm: 240, sound: "caisse-reelle", accent: true, backingClick: false, countIn: false, balance: 0.5, avOffsetMs: 0, rhythmMuted: true });
+  p.log = [];
+  p.setPattern({ attacks: [0, 12, 24, 48, 66, 72, 80, 88], marks: [] });
+  p.start();
+  await new Promise((r) => setTimeout(r, 1300));
+  const log = p.log.slice();
+  p.update({ rhythmMuted: false });
+  await new Promise((r) => setTimeout(r, 1200));
+  const after = p.log.slice(log.length);
+  p.stop();
+  return { log, after };
+});
+ok(
+  solo.log.length >= 4 && solo.log.every((e) => e.kind === "click" && e.tick % 24 === 0),
+  `« Clic seul » : ${solo.log.length} sons, tous des clics sur les temps, aucune figure`,
+);
+ok(solo.after.some((e) => e.kind === "hit"), "« Clic seul » coupé en pleine lecture : les figures reviennent");
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 // Horloge musicale attendue, par morceaux : chaque entrée « tempo » est un point d'ancrage (heure, tick, nouveau BPM).
 const checkIntervals = (log, label) => {

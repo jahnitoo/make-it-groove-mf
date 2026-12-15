@@ -5,6 +5,7 @@ import {
   isValidCombo,
   literalSyms,
   lockedBy,
+  NO_HIDDEN,
   normalize,
   randomCombo,
   setWheel,
@@ -12,7 +13,7 @@ import {
   type Combo,
 } from "../src/theory/combination";
 import { ALREADY_SIMPLEST, analyze, describe, simplify } from "../src/theory/engrave";
-import { MEASURE, type Sym } from "../src/theory/model";
+import { FACES, MEASURE, type Sym } from "../src/theory/model";
 
 /** Écriture compacte : « n24 r48 n24~ » (n = note, r = silence, ~ = liée à la suivante). */
 const fmt = (syms: Sym[]) => syms.map((s) => `${s.rest ? "r" : "n"}${s.dur}${s.tie ? "~" : ""}`).join(" ");
@@ -200,22 +201,50 @@ group("molettes", () => {
     expect(faceUnavailable(["ds-c", "noire", "noire", "noire"], 1, "tenu")).toBeNull();
   });
 
-  it("figures longues : pas de blanche sur la 4, ronde seulement sur la 1", () => {
+  it("figures longues : pas de blanche sur la 4, pas de blanche pointée sur la 3, plus de face « Ronde »", () => {
     expect(faceUnavailable(["noire", "noire", "noire", "noire"], 3, "blanche")).not.toBeNull();
     expect(faceUnavailable(["noire", "noire", "noire", "noire"], 2, "blanche")).toBeNull();
     expect(faceUnavailable(["noire", "noire", "noire", "noire"], 2, "blanche-pointee")).not.toBeNull();
-    expect(faceUnavailable(["noire", "noire", "noire", "noire"], 1, "ronde")).not.toBeNull();
+    expect(FACES.some((f) => (f.id as string) === "ronde")).toBe(false);
   });
 
-  it("une figure longue verrouille les molettes suivantes, puis les libère sur « Noire »", () => {
-    const { combo } = setWheel(["noire", "2c", "soupir", "4d"], 0, "ronde");
-    expect(combo).toEqual(["ronde", "tenu", "tenu", "tenu"]);
-    expect(lockedBy(combo)).toEqual([-1, 0, 0, 0]);
-    const back = setWheel(combo, 0, "blanche");
-    expect(back.combo).toEqual(["blanche", "tenu", "noire", "noire"]);
-    expect(back.notes.length).toBe(2);
+  it("une figure longue verrouille les molettes suivantes ; libérées, elles retrouvent leur figure", () => {
+    const start: Combo = ["noire", "2c", "soupir", "4d"];
+    const r = setWheel(start, 0, "blanche-pointee");
+    expect(r.combo).toEqual(["blanche-pointee", "tenu", "tenu", "4d"]);
+    expect(lockedBy(r.combo)).toEqual([-1, 0, 0, -1]);
     // Une molette verrouillée ne se règle pas.
-    expect(setWheel(combo, 2, "noire").combo).toEqual(combo);
+    expect(setWheel(r.combo, 2, "noire", r.hidden).combo).toEqual(r.combo);
+    // On continue de faire défiler la molette 1 : blanche (libère la 3), puis triolet (libère la 2).
+    const b = setWheel(r.combo, 0, "blanche", r.hidden);
+    expect(b.combo).toEqual(["blanche", "tenu", "soupir", "4d"]);
+    expect(b.notes).toEqual([]);
+    const t = setWheel(b.combo, 0, "triolet", b.hidden);
+    expect(t.combo).toEqual(["triolet", "2c", "soupir", "4d"]);
+    expect(t.notes).toEqual([]);
+  });
+
+  it("défiler toute la molette 1 ne touche jamais aux temps 3 et 4", () => {
+    let combo: Combo = ["noire", "2c", "cp-d", "sextolet"];
+    let hidden = NO_HIDDEN;
+    for (const f of [...FACES, ...FACES.slice().reverse()]) {
+      const r = setWheel(combo, 0, f.id, hidden);
+      combo = r.combo;
+      hidden = r.hidden;
+      if (lockedBy(combo)[2] < 0) expect(combo[2]).toBe("cp-d");
+      expect(combo[3]).toBe("sextolet");
+    }
+    expect(setWheel(combo, 0, "noire", hidden).combo).toEqual(["noire", "2c", "cp-d", "sextolet"]);
+  });
+
+  it("une face gardée devenue impossible repasse sur « Noire »", () => {
+    // « Tenu » gardé sur la 3 ; à la libération, la 2 finit par un silence : impossible.
+    const r = setWheel(["noire", "2c", "tenu", "noire"], 1, "blanche");
+    expect(r.combo).toEqual(["noire", "blanche", "tenu", "noire"]);
+    expect(r.hidden[2]).toBe("tenu");
+    const back = setWheel(r.combo, 1, "soupir", r.hidden);
+    expect(back.combo).toEqual(["noire", "soupir", "noire", "noire"]);
+    expect(back.notes.length).toBe(1);
   });
 
   it("un « Tenu » devenu impossible repasse sur « Noire »", () => {

@@ -20,8 +20,13 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   + silence » (le silence s'écrit quart de soupir + demi-soupir, déjà dans la face).
 - Exception assumée à « jamais plus de symboles » : une blanche pointée choisie sur la molette 2
   devient noire liée à blanche (2 symboles au lieu d'1), pour ne pas masquer le milieu de la mesure.
-- Une molette libérée (fin d'une figure longue) ou un « Tenu » devenu impossible repasse sur
-  « Noire », avec un message.
+- Plus de face « Ronde » (v1.6.0) : en faisant défiler la molette 1, elle écrasait les 3 autres. Une
+  note de 4 temps reste possible (blanche + tenu + tenu, écrite ronde). Une ronde enregistrée devient
+  blanche + tenu + tenu.
+- Une molette verrouillée par une figure longue garde de côté sa face (Hidden, état de l'App, non
+  mémorisé) et la retrouve quand elle est libérée : passer sur une blanche pointée en faisant défiler
+  ne casse rien. Si la face gardée n'est plus possible, ou après « Brouiller », « Noire » avec un message.
+  Un « Tenu » devenu impossible repasse aussi sur « Noire ».
 - VexFlow figé à 4.2.5 (entrée `vexflow/bravura` seulement). Le bundle fait ~965 ko (~350 ko gzip) :
   la police Bravura de VexFlow et les échantillons (~185 ko).
 - Sons : 7 réels (Virtuosity Drums, CC0 ; scripts/make-samples.py, deux couches normal / accent, attaque
@@ -31,8 +36,10 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   « Équilibre clic / rythme » dont la somme fait toujours 100 % : tout à gauche le clic seul à 100 %,
   au centre 50 / 50, tout à droite le rythme seul à 100 % (mixGains dans src/audio/groove.ts).
   Le décompte reste à plein volume.
-- Header : marque et version seulement (le bouton haut-parleur, doublon de « Clic des crans », a été retiré).
-- Molettes : 22 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
+- Header : marque, version et « Clic seul » (le bouton haut-parleur, doublon de « Clic des crans », a été
+  retiré en v1.3.0). « Clic seul » coupe les figures (rhythmMuted) : le clic joue seul à 100 % sur les temps,
+  « Métronome » est forcé et grisé, les molettes sont grisées (toujours réglables). Non mémorisé.
+- Molettes : 21 faces identiques sur les 4 molettes (comme un vrai cadenas) ; les faces
   impossibles sont grisées et sautées. `touch-action: none` sur le tambour seulement.
 
 ## Leçons de Holy Pitch et Tune That Drum (à respecter)

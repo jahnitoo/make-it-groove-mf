@@ -29,6 +29,15 @@ export function Logo({ size = 26 }: P) {
   );
 }
 
+/** Métronome (bouton « Clic seul »). */
+export const IconMetronome = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M9 3h6l4 18H5z" />
+    <path d="M12 16l5-9" />
+    <path d="M7.5 14h9" opacity="0.5" />
+  </svg>
+);
+
 export const IconPlay = ({ size = 20 }: P) => (
   <svg {...base(size)} fill="currentColor" stroke="none">
     <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" />

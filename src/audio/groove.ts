@@ -30,6 +30,8 @@ export interface GrooveSettings {
    * (son en retard, Bluetooth). < 0 : moins ; si le total devient négatif, c'est le son qu'on retarde.
    */
   avOffsetMs: number;
+  /** « Clic seul » : les figures se taisent, le clic du métronome joue seul, à 100 %. */
+  rhythmMuted?: boolean;
 }
 
 export interface GroovePattern {
@@ -143,6 +145,11 @@ export class GroovePlayer {
     return Math.max(0, -this.totalShift);
   }
 
+  /** Gains du clic et du rythme : l'équilibre, ou le clic seul à 100 %. */
+  private gains(): { click: number; rhythm: number } {
+    return this.s.rhythmMuted ? { click: 1, rhythm: 0 } : mixGains(this.s.balance);
+  }
+
   /** Secondes par tick. */
   private get spt(): number {
     return 60 / this.s.bpm / BEAT;
@@ -174,7 +181,7 @@ export class GroovePlayer {
     this.s = { ...this.s, ...patch };
     if (tempoChanged && this.running) this.record(this.anchorTime, this.anchorTick, "tempo");
     if (this.ctx && this.rhythmGain && this.clickGain) {
-      const g = mixGains(this.s.balance);
+      const g = this.gains();
       this.rhythmGain.gain.setTargetAtTime(g.rhythm, this.ctx.currentTime, 0.02);
       this.clickGain.gain.setTargetAtTime(g.click, this.ctx.currentTime, 0.02);
     }
@@ -189,7 +196,7 @@ export class GroovePlayer {
     this.stopScheduling();
     this.bus = ctx.createGain();
     this.bus.connect(this.master);
-    const g = mixGains(this.s.balance);
+    const g = this.gains();
     this.rhythmGain = ctx.createGain();
     this.rhythmGain.gain.value = g.rhythm;
     this.rhythmGain.connect(this.bus);
@@ -238,7 +245,7 @@ export class GroovePlayer {
       return p;
     };
     for (const a of this.pattern.attacks) get(a).hit = true;
-    for (let b = 0; b < 4; b++) get(b * BEAT).click = this.s.backingClick;
+    for (let b = 0; b < 4; b++) get(b * BEAT).click = this.s.backingClick || !!this.s.rhythmMuted;
     for (const m of this.pattern.marks) get(m);
     return [...map.values()].sort((a, b) => a.local - b.local);
   }
@@ -264,7 +271,7 @@ export class GroovePlayer {
         playTick(ctx, this.bus, at, 0.9, p.local === 0);
         this.record(t, abs, "count");
       } else {
-        if (p.hit) {
+        if (p.hit && !this.s.rhythmMuted) {
           const accent = this.s.accent && p.local === 0;
           playSound(ctx, this.rhythmGain!, this.s.sound, at, accent ? 1 : 0.62, accent);
           this.record(t, abs, "hit");

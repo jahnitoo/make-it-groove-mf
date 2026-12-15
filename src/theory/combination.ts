@@ -65,27 +65,38 @@ export function isValidCombo(combo: unknown): combo is Combo {
   return true;
 }
 
+/** Pour chaque molette verrouillée : la face qu'elle avait avant, à lui rendre quand elle est libérée. */
+export type Hidden = (FaceId | null)[];
+
+export const NO_HIDDEN: Hidden = [null, null, null, null];
+
 export interface SetResult {
   combo: Combo;
   /** Phrases expliquant les molettes modifiées automatiquement. */
   notes: string[];
+  /** Faces mises de côté sous un verrouillage. */
+  hidden: Hidden;
 }
 
 /**
  * Pose la face `id` sur la molette i et répare le reste :
- * - une figure longue verrouille les molettes suivantes sur « Tenu » ;
- * - une molette libérée, ou un « Tenu » devenu impossible, repasse sur « Noire ».
+ * - une figure longue verrouille les molettes suivantes sur « Tenu », en gardant de côté leur face ;
+ * - une molette libérée retrouve sa face d'avant (on peut passer sur une blanche pointée en faisant
+ *   défiler la molette 1 sans perdre les temps 2 et 3) ; si elle n'est plus possible, « Noire » ;
+ * - un « Tenu » devenu impossible repasse sur « Noire ».
  */
-export function setWheel(combo: Combo, i: number, id: FaceId): SetResult {
+export function setWheel(combo: Combo, i: number, id: FaceId, hidden: Hidden = NO_HIDDEN): SetResult {
   const oldLocks = lockedBy(combo);
-  if (oldLocks[i] >= 0) return { combo, notes: [] };
-  if (faceUnavailable(combo, i, id)) return { combo, notes: [] };
+  if (oldLocks[i] >= 0) return { combo, notes: [], hidden };
+  if (faceUnavailable(combo, i, id)) return { combo, notes: [], hidden };
   const next = combo.slice();
+  const keep: Hidden = hidden.slice();
   next[i] = id;
   const notes: string[] = [];
   let until = 0;
   for (let k = 0; k < BEATS; k++) {
     if (k < until) {
+      if (oldLocks[k] < 0) keep[k] = combo[k];
       next[k] = "tenu";
       continue;
     }
@@ -95,6 +106,12 @@ export function setWheel(combo: Combo, i: number, id: FaceId): SetResult {
       continue;
     }
     if (oldLocks[k] >= 0 && k !== i) {
+      const back = keep[k];
+      keep[k] = null;
+      if (back && FACE_BY_ID[back].kind !== "long" && !faceUnavailable(next, k, back)) {
+        next[k] = back;
+        continue;
+      }
       next[k] = "noire";
       notes.push(`Molette ${k + 1} libérée : elle repasse sur « Noire ».`);
       continue;
@@ -104,7 +121,7 @@ export function setWheel(combo: Combo, i: number, id: FaceId): SetResult {
       if (k !== i) notes.push(`Molette ${k + 1} : « Tenu » est impossible après un silence, elle repasse sur « Noire ».`);
     }
   }
-  return { combo: next, notes };
+  return { combo: next, notes, hidden: keep };
 }
 
 /** Écriture littérale des molettes : un « Tenu » est une noire liée à la note précédente. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GroovePlayer, mixGains, type Position } from "./audio/groove";
 import { SOUNDS, type SoundId } from "./audio/sounds";
-import { Logo, IconChain, IconPause, IconPlay, IconShuffle } from "./components/Icons";
+import { Logo, IconChain, IconMetronome, IconPause, IconPlay, IconShuffle } from "./components/Icons";
 import { SafeSlider } from "./components/SafeSlider";
 import { SoundCarousel } from "./components/SoundCarousel";
 import { Staff } from "./components/Staff";
@@ -11,7 +11,7 @@ import { Wheel, type WheelHandle } from "./components/Wheel";
 import { AV_MAX, AV_MIN, loadPrefs, savePrefs, type Prefs } from "./lib/prefs";
 import { useWakeLock } from "./lib/wakeLock";
 import { CYAN } from "./notation/vex";
-import { faceUnavailable, lockedBy, normalize, randomCombo, setWheel } from "./theory/combination";
+import { NO_HIDDEN, faceUnavailable, lockedBy, normalize, randomCombo, setWheel, type Hidden } from "./theory/combination";
 import { ALREADY_SIMPLEST, analyze } from "./theory/engrave";
 import { FACE_BY_ID, type FaceId } from "./theory/model";
 
@@ -48,6 +48,10 @@ export function App() {
   const [message, setMessage] = useState<string>(HINT);
   const [spin, setSpin] = useState(0);
   const [syncTest, setSyncTest] = useState(false);
+  /** « Clic seul » : figures coupées, le métronome joue seul (non mémorisé d'une visite à l'autre). */
+  const [clickOnly, setClickOnly] = useState(false);
+  /** Faces mises de côté sous une figure longue, rendues quand la molette est libérée. */
+  const hidden = useRef<Hidden>(NO_HIDDEN);
   const reducedMotion = useReducedMotion();
   const faceHeight = useFaceHeight();
   const wheels = useRef<(WheelHandle | null)[]>([]);
@@ -76,8 +80,9 @@ export function App() {
       countIn: prefs.countIn,
       balance: prefs.balance,
       avOffsetMs: prefs.avOffsetMs,
+      rhythmMuted: clickOnly,
     });
-  }, [player, prefs]);
+  }, [player, prefs, clickOnly]);
 
   // Accès pour les vérifications par script (journal du séquenceur en mode test).
   useEffect(() => {
@@ -121,8 +126,9 @@ export function App() {
   const gesture = useCallback(() => player.ensureContext(), [player]);
 
   const changeWheel = (i: number, id: FaceId) => {
-    const r = setWheel(prefs.combo, i, id);
+    const r = setWheel(prefs.combo, i, id, hidden.current);
     if (r.combo === prefs.combo) return;
+    hidden.current = r.hidden;
     set("combo", r.combo);
     const f = FACE_BY_ID[id];
     setMessage(
@@ -148,6 +154,7 @@ export function App() {
     let next = randomCombo();
     for (let k = 0; k < 20 && next.join() === prefs.combo.join(); k++) next = randomCombo();
     set("combo", next);
+    hidden.current = NO_HIDDEN;
     setSpin((s) => s + 1);
     setMessage(HINT);
     if (prefs.detentClicks && !reducedMotion) {
@@ -183,13 +190,24 @@ export function App() {
             v{__APP_VERSION__} · {__BUILD_DATE__}
           </span>
         </div>
+        <button
+          type="button"
+          className={`pill toggle click-only${clickOnly ? " on" : ""}`}
+          aria-pressed={clickOnly}
+          aria-label="Clic seul : couper les figures pour n'écouter que le métronome"
+          title="Couper les figures pour n'écouter que le métronome"
+          onClick={() => setClickOnly((m) => !m)}
+        >
+          <IconMetronome />
+          <span>Clic seul</span>
+        </button>
       </header>
 
       <main className="layout">
         <section className="stage" aria-label="Cadenas rythmique">
           <div className="stage-top">
             <div className="lock">
-              <div className="lock-well">
+              <div className={`lock-well${clickOnly ? " muted" : ""}`}>
                 <div className="lock-wheels">
                   {prefs.combo.map((id, i) => (
                     <Wheel
@@ -251,9 +269,10 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  className={`pill toggle${prefs.backingClick ? " on" : ""}`}
-                  aria-pressed={prefs.backingClick}
-                  title="Métronome en fond : un clic discret sur chaque temps"
+                  className={`pill toggle${prefs.backingClick || clickOnly ? " on" : ""}`}
+                  aria-pressed={prefs.backingClick || clickOnly}
+                  disabled={clickOnly}
+                  title={clickOnly ? "« Clic seul » est actif : le métronome joue toujours" : "Métronome en fond : un clic discret sur chaque temps"}
                   onClick={() => set("backingClick", !prefs.backingClick)}
                 >
                   Métronome

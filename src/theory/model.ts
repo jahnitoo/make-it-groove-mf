@@ -35,8 +35,7 @@ export type FaceId =
   | "2t-silence"
   | "tenu"
   | "blanche"
-  | "blanche-pointee"
-  | "ronde";
+  | "blanche-pointee";
 
 export interface Face {
   id: FaceId;
@@ -79,7 +78,6 @@ export const FACES: Face[] = [
   { id: "tenu", name: "Tenu", kind: "tenu", span: 1, pieces: [] },
   { id: "blanche", name: "Blanche", kind: "long", span: 2, pieces: [] },
   { id: "blanche-pointee", name: "Blanche pointée", kind: "long", span: 3, pieces: [] },
-  { id: "ronde", name: "Ronde", kind: "long", span: 4, pieces: [] },
 ];
 
 export const FACE_BY_ID: Record<FaceId, Face> = Object.fromEntries(FACES.map((f) => [f.id, f])) as Record<FaceId, Face>;
