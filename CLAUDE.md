@@ -68,6 +68,26 @@ Ne jamais modifier le dépôt jahnitoo/octavia (Holy Pitch) : on y copie, on n'e
   GitHub Actions (build ET deploy).
 - Une version semver par livraison ; commits en français (ce qui change, comment c'est testé).
 
+## Expérience partagée
+Document commun à toutes mes applications : « XP pour création d'application digitale »,
+https://claude.ai/artifact/SDq6oKBZjYrccqHAzviH3i (document Claude Docs : le lire et le modifier avec les
+outils Claude Docs, read / update, jamais par un téléchargement web).
+- Au début de chaque session : lire ce document en entier (en particulier son « Mode d'emploi ») avant de
+  proposer quoi que ce soit.
+- À la fin de chaque livraison, ou quand je dis « capitalise » : y ajouter ce qui a été appris, en suivant
+  son Mode d'emploi :
+  - ajouter sans rien effacer ni réécrire (une information devenue fausse se corrige par une ligne datée) ;
+  - dans la bonne section (un piège va dans « Pièges rencontrés », avec problème, cause et solution) ;
+  - chaque ajout préfixé par [Make it groove MF] ;
+  - seulement ce qui servira à une autre app : décision, pattern réutilisable, piège avec cause et
+    solution, chiffre mesuré. Pas de récit de session ;
+  - mettre à jour la fiche de l'app dans « Portefeuille » (statut, version, adresse) ;
+  - ajouter une ligne en haut du « Journal des contributions ».
+- Relire le document juste avant d'écrire : une autre session a pu le modifier entre-temps.
+- Aucun secret dans le document : ni mot de passe, ni clé d'API, ni jeton.
+- Si les outils Claude Docs ne sont pas disponibles : donner le texte à ajouter, section par section, prêt
+  à coller.
+
 ## Pistes non décidées (ne pas coder sans accord)
 - Autres mesures (3/4, 6/8) ou plusieurs mesures enchaînées.
 - Faire jouer à l'écoute la forme « même rendu au métronome », ou un son tenu (pour entendre la
